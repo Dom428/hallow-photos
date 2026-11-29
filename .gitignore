@@ -1,0 +1,5 @@
+# build output
+HallowPhotos.exe
+tests/PhotosTests.exe
+snaps/
+package/HallowPhotos.exe

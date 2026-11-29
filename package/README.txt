@@ -1,0 +1,28 @@
+HALLOW PHOTOS - private photo and video backup from your phone to your PC (and your NAS)
+
+NEEDS
+- Windows 10 or 11
+- Hallow Remote 1.24 or newer on this PC (it receives the photos and carries Hallow Photos for Android)
+- Hallow Photos for Android on your phone (Android 9 or newer)
+
+HOW TO INSTALL
+1. Right-click the zip > Properties > tick "Unblock" > OK
+2. Right-click the zip > Extract All
+3. Double-click INSTALL.bat (no admin needed). It starts in the tray, and with Windows (Settings > Window to change).
+4. In Hallow Remote, open the Phone app tab and use Copy Photos app link (or scan its code) to get the Android app,
+   then scan Hallow Remote's code in the app and pick the folders to back up.
+
+YOUR PHOTOS
+- They're organised into Pictures\Hallow Photos\<year>\<MM Month>\ by the date they were taken. Folders you make in
+  the library are albums. The same photo is never kept twice, and nothing is ever written over.
+- Copy to NAS keeps a second copy on your NAS (copies only - nothing on the NAS is replaced or deleted).
+- Uninstalling never touches your library or your NAS copy.
+
+PRIVACY
+Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
+counts, never file names, folders or places.
+
+WHAT'S NEW IN 1.0
+- First release.
+
+Icons: Font Awesome Free 7.3.1 by Fonticons, Inc. (CC BY 4.0).
