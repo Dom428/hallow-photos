@@ -18,6 +18,7 @@ namespace HallowPhotos
     public class Item
     {
         public string Id, P, Sha, Type = "image", Album, Dev, Pair; public long Size, Mtime; public DateTime Taken, Added; public int W, H; public double? Lat, Lon; public bool Motion, NoDate;
+        public int Rot;   // 1.1: a turn you gave it in the viewer (0 / 90 / 180 / 270 clockwise, on top of the photo's own EXIF orientation) - the file itself is never changed
         public string Name { get { return Path.GetFileName(P); } }
         public string Month { get { return Taken.ToString("yyyy-MM", CultureInfo.InvariantCulture); } }
     }
@@ -48,7 +49,7 @@ namespace HallowPhotos
                 foreach (Dictionary<string, object> d in (System.Collections.ArrayList)m["items"])
                 {
                     var it = new Item { Id = S(d, "id"), P = S(d, "p"), Sha = S(d, "sha"), Type = S(d, "type") ?? "image", Album = S(d, "album"), Dev = S(d, "dev"), Pair = S(d, "pair"),
-                        Size = (long)N(d, "size"), Mtime = (long)N(d, "mtime"), W = (int)N(d, "w"), H = (int)N(d, "h"), Motion = d.ContainsKey("motion"), NoDate = d.ContainsKey("nodate") };
+                        Size = (long)N(d, "size"), Mtime = (long)N(d, "mtime"), W = (int)N(d, "w"), H = (int)N(d, "h"), Motion = d.ContainsKey("motion"), NoDate = d.ContainsKey("nodate"), Rot = Removals.NormRot((int)N(d, "rot")) };
                     DateTime t; DateTime.TryParse(S(d, "t") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.None, out t); it.Taken = t;
                     DateTime.TryParse(S(d, "added") ?? "", CultureInfo.InvariantCulture, DateTimeStyles.None, out t); it.Added = t;
                     if (d.ContainsKey("lat") && d.ContainsKey("lon")) { it.Lat = N(d, "lat"); it.Lon = N(d, "lon"); }
@@ -70,7 +71,7 @@ namespace HallowPhotos
                 if (i.W > 0) { d["w"] = i.W; d["h"] = i.H; }
                 if (i.Album != null) d["album"] = i.Album; if (i.Dev != null) d["dev"] = i.Dev; if (i.Pair != null) d["pair"] = i.Pair;
                 if (i.Lat.HasValue) { d["lat"] = i.Lat.Value; d["lon"] = i.Lon.Value; }
-                if (i.Motion) d["motion"] = true; if (i.NoDate) d["nodate"] = true;
+                if (i.Motion) d["motion"] = true; if (i.NoDate) d["nodate"] = true; if (i.Rot != 0) d["rot"] = i.Rot;
                 return (object)d;
             }).ToList();
             var json = js.Serialize(new Dictionary<string, object> { { "version", 1 }, { "root", Root }, { "updated", T(DateTime.Now) }, { "items", items } });
@@ -131,7 +132,7 @@ namespace HallowPhotos
             var ext = Path.GetExtension(name); var stem = name.Substring(0, name.Length - ext.Length);
             for (int i = 2; ; i++) { p = Path.Combine(dir, stem + " (" + i + ")" + ext); if (!File.Exists(p) && !Directory.Exists(p)) return p; }
         }
-        string Rel(string full) { return full.Substring(Root.Length).TrimStart('\\'); }
+        public string Rel(string full) { return full.Substring(Root.Length).TrimStart('\\'); }
 
         // ---- the staging folder: each upload Hallow Remote finished (its sidecar is written last). Returns how many were organised.
         static readonly JavaScriptSerializer js = new JavaScriptSerializer();
@@ -243,6 +244,7 @@ namespace HallowPhotos
                     var taken = meta.Taken ?? (it != null ? it.Taken : fi.LastWriteTime);
                     if (it != null) Index.Remove(it);
                     AddFile(f, sha, meta, taken, it == null ? null : new Dictionary<string, object> { { "device", it.Dev }, { "pair", it.Pair } }, meta.Taken == null && it == null);
+                    if (it != null && it.Rot != 0 && it.Sha == sha) { var again = Index.ByPath(rel); if (again != null) again.Rot = it.Rot; }   // the same picture (only its time changed): its turn stays
                     changed++;
                 }
                 catch { }

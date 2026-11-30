@@ -21,6 +21,7 @@ namespace HallowPhotos
             { "All albums", "arrow-left" }, { "Copy now", "copy" }, { "Choose...", "folder-open" }, { "Change...", "folder-open" }, { "Open folder", "folder-open" }, { "Clear thumbnails", "trash-can" },
             { "Check for updates", "arrows-rotate" }, { "Set up a phone", "mobile-screen" }, { "Close", "xmark" }, { "Show in folder", "folder-open" }, { "Pause", "pause" }, { "Play", "play" },
             { "OK", "check" }, { "x", "xmark" }, { "Cancel", "xmark" },
+            { "Rotate left", "rotate-left" }, { "Rotate right", "rotate-right" }, { "Delete", "trash-can" }, { "Move to Recycle Bin", "trash-can" }, { "Undo", "rotate-left" },
         };
         static readonly string[][] Prefixes = { new[] { "Update to", "download" } };
         public static string ForLabel(string label)
@@ -37,7 +38,12 @@ namespace HallowPhotos
             Geometry g;
             if (!cache.TryGetValue(name, out g))
             {
-                string d; if (!Data.TryGetValue(name, out d)) return null;
+                string d;
+                if (name == "rotate-right" && Data.TryGetValue("rotate-left", out d))   // rotate-left, mirrored
+                {
+                    var m = Geometry.Parse(d).Clone(); m.Transform = new ScaleTransform(-1, 1, 256, 256); g = PathGeometry.CreateFromGeometry(m); g.Freeze(); cache[name] = g; return g;
+                }
+                if (!Data.TryGetValue(name, out d)) return null;
                 g = Geometry.Parse(d); g.Freeze(); cache[name] = g;
             }
             return g;

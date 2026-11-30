@@ -48,6 +48,11 @@ namespace HallowPhotos
                         var all = e.Lib.Index.Snapshot().OrderByDescending(i => i.Taken).ToList();
                         var at = all.FindIndex(i => i.Lat.HasValue);
                         var v = new Viewer(e, all, Math.Max(0, at)); Snap.Save(v, Path.Combine(dir, "viewer" + tag + ".png"), w < 900 ? 560 : 1000, w < 900 ? 520 : 700);
+                        // 1.1: a turned photo, the delete confirm and the Undo bar (all in the made-up library; turned and put back after)
+                        double vw = w < 900 ? 560 : 1000, vh = w < 900 ? 520 : 700;
+                        v.SnapTurn(90); Snap.Save(v, Path.Combine(dir, "viewer-rotated" + tag + ".png"), vw, vh); v.SnapTurn(-90);
+                        v.SnapConfirm(); Snap.Save(v, Path.Combine(dir, "viewer-delete" + tag + ".png"), vw, vh);
+                        v.SnapDelete(); Snap.Save(v, Path.Combine(dir, "viewer-undo" + tag + ".png"), vw, vh); v.SnapUndo();
                     }
                 }
             }
@@ -88,7 +93,7 @@ namespace HallowPhotos
             foreach (var it in lib.Index.Snapshot())
             {
                 if (it.Type == "video") Meta.WriteSample(Thumbs.PathOf(it.Id), 320, 240, col(it.Size.GetHashCode()), col(7), null);
-                else Thumbs.Make(lib.Index.Full(it), it.Id, false);
+                else Thumbs.Make(lib.Index.Full(it), it.Id, false, it.Rot);
                 if (it.Taken >= new DateTime(2026, 10, 1)) { it.Dev = "Pixel 8"; it.Added = MainWindow.SnapNow.AddMinutes(-(int)(MainWindow.SnapNow - it.Taken).TotalMinutes % 50); }
                 else if (it.Taken.Year == 2026) { it.Dev = "Galaxy Tab S9"; it.Added = new DateTime(2026, 11, 2, 9, 12, 0); }
             }

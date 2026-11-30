@@ -44,7 +44,7 @@ namespace HallowPhotos.Tests
             try
             {
                 Check("test mode: everything inside the temp folder", Paths.Dir.StartsWith(td) && Paths.DefaultLibrary.StartsWith(td) && Accent.FilePath.StartsWith(td));
-                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests();
+                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL crashed: " + e); }
             finally { try { Directory.Delete(td, true); } catch { } }
@@ -209,6 +209,89 @@ namespace HallowPhotos.Tests
             File.WriteAllText(Path.Combine(Paths.Dir, "progress.json"), js.Serialize(new Dictionary<string, object> { { "device", "x" }, { "done", 1 }, { "total", 2 }, { "at", Family.Time(DateTime.Now.AddMinutes(-5)) } }));
             Check("an old progress.json is ignored", Engine.ReadProgress() == null);
             Check("search by date words", MainWindow.Matches(new Item { Taken = new DateTime(2024, 7, 3), P = "a.jpg" }, "july 2024") && MainWindow.Matches(new Item { Taken = new DateTime(2023, 12, 24), P = "a.jpg" }, "2023-12-24") && !MainWindow.Matches(new Item { Taken = new DateTime(2024, 7, 3), P = "a.jpg" }, "august"));
+        }
+
+        // 1.1: rotate (kept in the index, the file never changes) and delete (held for Undo, then the Recycle Bin - here the STAND-IN in the
+        // temp folder, never Windows' own)
+        static void EditTests()
+        {
+            Check("test mode: the Recycle Bin is the stand-in", Removals.Bin is TestRecycleBin && !(Removals.Bin is WindowsRecycleBin));
+            var bin = new TestRecycleBin(); Removals.Bin = bin;
+            Check("stand-in bin lives in the test folder", bin.Dir.StartsWith(td));
+            Check("only a local fixed drive is offered Delete (a share or no path: never)", !WindowsRecycleBin.LocalFixed(@"\\nas\photos\a.jpg") && !WindowsRecycleBin.LocalFixed("") && !WindowsRecycleBin.LocalFixed("relative\\a.jpg"));
+            Check("the real Recycle Bin refuses in test mode", !new WindowsRecycleBin().Recycle(Path.Combine(td, "nothing.jpg")));
+            var root = Path.Combine(td, "Lib4"); var lib = new Library(root);
+            var pa = Path.Combine(root, @"2024\07 July\a.jpg"); var pb = Path.Combine(root, @"2024\07 July\b.jpg");
+            Meta.WriteSample(pa, 64, 40, Colors.Orange, Colors.Purple, new DateTime(2024, 7, 3, 10, 0, 0));
+            Meta.WriteSample(pb, 50, 30, Colors.Red, Colors.Blue, new DateTime(2024, 7, 4, 10, 0, 0));
+            lib.Scan();
+            var a = lib.Index.ByPath(@"2024\07 July\a.jpg"); var shaBefore = Sha(File.ReadAllBytes(pa)); var timeBefore = File.GetLastWriteTimeUtc(pa);
+            Thumbs.Make(pa, a.Id, false);
+            // ---- rotate
+            Check("rotate right: 90", Removals.Rotate(lib, a, 90) && a.Rot == 90);
+            Check("rotate: the file itself is untouched (same SHA-256 and time - lossless, the phone's copy still matches)", Sha(File.ReadAllBytes(pa)) == shaBefore && File.GetLastWriteTimeUtc(pa) == timeBefore && a.Sha == shaBefore);
+            var th = new System.Windows.Media.Imaging.BitmapImage(); th.BeginInit(); th.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; th.UriSource = new Uri(Thumbs.PathOf(a.Id)); th.EndInit();
+            Check("rotate: the thumbnail is made again, turned (portrait now)", th.PixelHeight > th.PixelWidth, th.PixelWidth + "x" + th.PixelHeight);
+            Check("rotate: saved in library.json as rot", File.ReadAllText(Paths.IndexFile).Contains("\"rot\":90"));
+            Check("rotate: reloads", new Library(root).Index.ById(a.Id).Rot == 90);
+            Removals.Rotate(lib, a, -90); Removals.Rotate(lib, a, -90);
+            Check("rotate left twice from 90: 270", a.Rot == 270);
+            Removals.Rotate(lib, a, 90); Check("back to 0: no rot in library.json", a.Rot == 0 && !File.ReadAllText(Paths.IndexFile).Contains("\"rot\""));
+            Removals.Rotate(lib, a, 180);
+            File.SetLastWriteTimeUtc(pa, timeBefore.AddMinutes(5)); lib.Scan();
+            Check("scan: only the time changed - the turn stays", lib.Index.ByPath(@"2024\07 July\a.jpg").Rot == 180);
+            a = lib.Index.ByPath(@"2024\07 July\a.jpg");
+            Check("a video isn't turned", !Removals.Rotate(lib, new Item { Type = "video", Id = "0000000000000000", P = "x.mp4" }, 90));
+            Check("odd values from an index: 0", Removals.NormRot(45) == 0 && Removals.NormRot(-90) == 270 && Removals.NormRot(450) == 90);
+            // ---- delete, then Undo
+            var r = Removals.Remove(lib, a);
+            Check("delete: out of the library and the index at once", r != null && !File.Exists(pa) && lib.Index.ById(a.Id) == null && !File.ReadAllText(Paths.IndexFile).Contains(a.Id));
+            Check("delete: held in the hidden holding folder (not the Recycle Bin yet)", File.Exists(r.Held[0]) && r.Held[0].StartsWith(Path.Combine(root, Removals.HoldName)) && (new DirectoryInfo(Path.Combine(root, Removals.HoldName)).Attributes & FileAttributes.Hidden) != 0 && bin.Recycled.Count == 0);
+            Check("delete: a scan doesn't bring it back (the holding folder is skipped)", lib.Scan() >= 0 && lib.Index.ById(a.Id) == null);
+            Check("undo: back where it was, same bytes, in the index with its turn", Removals.Undo(lib, r) && File.Exists(pa) && Sha(File.ReadAllBytes(pa)) == shaBefore && lib.Index.ById(a.Id) != null && lib.Index.ById(a.Id).Rot == 180);
+            Check("undo: the holding folder is gone", !Directory.Exists(Path.Combine(root, Removals.HoldName)));
+            Check("undo twice / commit after undo: nothing happens", !Removals.Undo(lib, r) && Removals.Commit(lib, r) == 0 && File.Exists(pa));
+            // ---- delete, then the Recycle Bin (the stand-in)
+            r = Removals.Remove(lib, a);
+            Check("commit: to the Recycle Bin from where it was (so Restore puts it back in its month)", Removals.Commit(lib, r) == 1 && bin.Recycled.Count == 1 && bin.Recycled[0] == pa && !File.Exists(pa) && File.Exists(Path.Combine(bin.Dir, "a.jpg")));
+            Check("commit: its thumbnail (our own cache) goes too; holding folder gone", !File.Exists(Thumbs.PathOf(a.Id)) && !Directory.Exists(Path.Combine(root, Removals.HoldName)));
+            Check("commit: the other photo untouched", File.Exists(pb) && lib.Index.ByPath(@"2024\07 July\b.jpg") != null);
+            // ---- undo when something new took the old name: "name (2)"
+            var b = lib.Index.ByPath(@"2024\07 July\b.jpg"); var shaB = b.Sha;
+            r = Removals.Remove(lib, b);
+            Meta.WriteSample(pb, 30, 30, Colors.Green, Colors.Green, new DateTime(2024, 7, 5)); lib.Scan();
+            Removals.Undo(lib, r);
+            Check("undo: never writes over a new file - 'b (2).jpg'", File.Exists(Path.Combine(root, @"2024\07 July\b (2).jpg")) && Sha(File.ReadAllBytes(Path.Combine(root, @"2024\07 July\b (2).jpg"))) == shaB && lib.Index.BySha(shaB).P == @"2024\07 July\b (2).jpg");
+            // ---- the Recycle Bin refuses: the file stays in the library (never deleted for good)
+            bin.Refuse = true; var b2 = lib.Index.BySha(shaB); var pb2 = lib.Index.Full(b2);
+            r = Removals.Remove(lib, b2);
+            Check("refused by the Recycle Bin: back in the library, in the index again", Removals.Commit(lib, r) == 0 && File.Exists(pb2) && lib.Index.BySha(shaB) != null);
+            bin.Refuse = false;
+            // ---- no Recycle Bin on the drive: Delete isn't offered
+            bin.NoBin = true; Check("no Recycle Bin on the drive: nothing removed", !Removals.CanDelete(lib) && Removals.Remove(lib, lib.Index.BySha(shaB)) == null && File.Exists(pb2)); bin.NoBin = false;
+            // ---- a Live photo: both halves go (and come back) together
+            var ph = Path.Combine(root, @"2021\05 May\IMG_7.HEIC"); var mv = Path.Combine(root, @"2021\05 May\IMG_7.MOV");
+            Meta.WriteSample(ph, 40, 30, Colors.Teal, Colors.Gold, new DateTime(2021, 5, 31)); Directory.CreateDirectory(Path.GetDirectoryName(mv)); File.WriteAllBytes(mv, Encoding.ASCII.GetBytes("made-up live video"));
+            lib.Scan();
+            var lp = lib.Index.ByPath(@"2021\05 May\IMG_7.HEIC"); var lvid = lib.Index.ByPath(@"2021\05 May\IMG_7.MOV"); lp.Pair = lvid.Pair = "IMG_7"; lp.Dev = lvid.Dev = "P";
+            Check("Live photo: the pair is found", Removals.WithPair(lib, lp).Count == 2);
+            r = Removals.Remove(lib, lp);
+            Check("Live photo: photo and video leave together", !File.Exists(ph) && !File.Exists(mv) && lib.Index.ById(lvid.Id) == null);
+            Removals.Undo(lib, r);
+            Check("Live photo: and come back together", File.Exists(ph) && File.Exists(mv) && lib.Index.ById(lp.Id) != null && lib.Index.ById(lvid.Id) != null);
+            // ---- closed before the Recycle Bin: sent at the next start (Engine runs Flush)
+            int before = bin.Recycled.Count;
+            r = Removals.Remove(lib, lvid);
+            var lib2 = new Library(root);   // "the next start"
+            Check("held when the app closed: not in the index after a restart", lib2.Index.ById(lvid.Id) == null && lib2.Index.ById(lp.Id) == null);
+            Check("next start: held files go to the Recycle Bin from where they were", Removals.Flush(lib2) == 2 && bin.Recycled.Count == before + 2 && bin.Recycled.Contains(mv) && !Directory.Exists(Path.Combine(root, Removals.HoldName)));
+            Directory.CreateDirectory(Path.Combine(root, Removals.HoldName, "not-ours")); File.WriteAllText(Path.Combine(root, Removals.HoldName, "not-ours", "x.jpg"), "x");
+            Check("flush: a folder without our removed.json is left alone", Removals.Flush(lib2) == 0 && File.Exists(Path.Combine(root, Removals.HoldName, "not-ours", "x.jpg")));
+            // ---- older index files (1.0, no rot) load with no turn
+            var old = Path.Combine(td, "Lib5");
+            File.WriteAllText(Paths.IndexFile, "{\"version\":1,\"root\":" + js.Serialize(old) + ",\"updated\":\"2026-11-01T10:00:00\",\"items\":[{\"id\":\"0123456789abcdef\",\"p\":\"2024\\\\07 July\\\\x.jpg\",\"sha\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"size\":10,\"mtime\":1,\"t\":\"2024-07-03T10:00:00\",\"type\":\"image\",\"added\":\"2024-07-03T10:00:00\"}]}");
+            var oi = new Library(old).Index.Snapshot();
+            Check("a 1.0 library.json (no rot) loads with no turn", oi.Count == 1 && oi[0].Rot == 0);
         }
     }
 }

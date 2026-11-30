@@ -16,11 +16,17 @@ YOUR PHOTOS
 - They're organised into Pictures\Hallow Photos\<year>\<MM Month>\ by the date they were taken. Folders you make in
   the library are albums. The same photo is never kept twice, and nothing is ever written over.
 - Copy to NAS keeps a second copy on your NAS (copies only - nothing on the NAS is replaced or deleted).
+- Deleting in the viewer always goes to the Recycle Bin, after you confirm.
 - Uninstalling never touches your library or your NAS copy.
 
 PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
+
+WHAT'S NEW IN 1.1
+- Rotate and delete in the viewer. Turn a photo left or right (Ctrl+L / Ctrl+R) - the file itself is never changed,
+  so nothing is lost and your phone's copy still matches. Delete (the Delete key) asks first, then moves the photo to
+  the Recycle Bin, with Undo (Ctrl+Z) for a few seconds. On a drive without a Recycle Bin, Delete isn't offered.
 
 WHAT'S NEW IN 1.0
 - First release.

@@ -26,8 +26,8 @@ namespace HallowPhotos
         static extern void SHCreateItemFromParsingName(string path, IntPtr bc, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
 
-        // makes the thumbnail file if it isn't there; true when there is one
-        public static bool Make(string file, string id, bool video)
+        // makes the thumbnail file if it isn't there; true when there is one. rot (1.1): the turn you gave it in the viewer
+        public static bool Make(string file, string id, bool video, int rot = 0)
         {
             var dest = PathOf(id);
             if (File.Exists(dest)) return true;
@@ -35,6 +35,7 @@ namespace HallowPhotos
             if (!ShellOff) src = Shell(file);
             if (src == null && !video) src = Decode(file, Size);
             if (src == null) return false;
+            src = Turn(src, rot);
             try
             {
                 Directory.CreateDirectory(Paths.ThumbDir);
@@ -87,6 +88,19 @@ namespace HallowPhotos
             }
             catch { return b; }
         }
+        // 1.1: a turn kept in the index (the file is never re-encoded) - lossless, and the photo's SHA-256 stays the phone's
+        public static BitmapSource Turn(BitmapSource b, int rot)
+        {
+            rot = Removals.NormRot(rot); if (b == null || rot == 0) return b;
+            var t = new TransformedBitmap(b, new RotateTransform(rot)); t.Freeze(); return t;
+        }
+        // 1.1: the item was turned - its thumbnail is made again (the grid's copy and the file the phone gets through Hallow Remote)
+        public static void Drop(string id)
+        {
+            lock (cache) cache.Remove(id);
+            lock (qLock) { var n = queue.First; while (n != null) { var nx = n.Next; if (n.Value.Item2 == id) queue.Remove(n); n = nx; } }   // a queued one would be the old turn
+            try { var f = PathOf(id); if (File.Exists(f)) File.Delete(f); } catch { }   // our own cache file
+        }
         static BitmapSource Fit(BitmapSource s, int max)
         {
             var k = Math.Min(1.0, (double)max / Math.Max(s.PixelWidth, s.PixelHeight)); if (k >= 0.999) return s;
@@ -114,14 +128,14 @@ namespace HallowPhotos
         public static long CacheBytes() { try { long n = 0; if (Directory.Exists(Paths.ThumbDir)) foreach (var f in new DirectoryInfo(Paths.ThumbDir).GetFiles("*.jpg")) n += f.Length; return n; } catch { return 0; } }
 
         // ---- the worker: one STA thread (the shell wants one) making the missing thumbnails, newest first
-        static readonly object qLock = new object(); static readonly LinkedList<Tuple<string, string, bool>> queue = new LinkedList<Tuple<string, string, bool>>(); static Thread worker;
+        static readonly object qLock = new object(); static readonly LinkedList<Tuple<string, string, bool, int>> queue = new LinkedList<Tuple<string, string, bool, int>>(); static Thread worker;
         public static Action<string> Made;   // the grid shows it (id)
-        public static void Want(string file, string id, bool video, bool urgent = false)
+        public static void Want(string file, string id, bool video, bool urgent = false, int rot = 0)
         {
             if (File.Exists(PathOf(id))) return;
             lock (qLock)
             {
-                var t = Tuple.Create(file, id, video);
+                var t = Tuple.Create(file, id, video, rot);
                 if (urgent) queue.AddFirst(t); else queue.AddLast(t);
                 if (worker == null)
                 {
@@ -136,10 +150,10 @@ namespace HallowPhotos
             var done = new HashSet<string>();
             while (true)
             {
-                Tuple<string, string, bool> t;
+                Tuple<string, string, bool, int> t;
                 lock (qLock) { while (queue.Count == 0) Monitor.Wait(qLock); t = queue.First.Value; queue.RemoveFirst(); }
                 if (!done.Add(t.Item2) && File.Exists(PathOf(t.Item2))) continue;
-                try { if (Make(t.Item1, t.Item2, t.Item3) && Made != null) Made(t.Item2); } catch { }
+                try { if (Make(t.Item1, t.Item2, t.Item3, t.Item4) && Made != null) Made(t.Item2); } catch { }
             }
         }
     }

@@ -294,8 +294,8 @@ namespace HallowPhotos
             else if (Snap.On) img.Source = Thumbs.Load(it.Id);
             else
             {
-                live[it.Id] = img; var id = it.Id; var full = E.Lib.Index.Full(it); var video = it.Type == "video";
-                ThreadPool.QueueUserWorkItem(_ => { var s = Thumbs.Load(id); if (s != null) Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { Image im; if (live.TryGetValue(id, out im) && im == img) img.Source = s; })); else Thumbs.Want(full, id, video, true); });
+                live[it.Id] = img; var id = it.Id; var full = E.Lib.Index.Full(it); var video = it.Type == "video"; var rot = it.Rot;
+                ThreadPool.QueueUserWorkItem(_ => { var s = Thumbs.Load(id); if (s != null) Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { Image im; if (live.TryGetValue(id, out im) && im == img) img.Source = s; })); else Thumbs.Want(full, id, video, true, rot); });
             }
             if (it.Type == "video" || it.Motion)
             {

@@ -21,14 +21,14 @@ using System.Windows.Media.Imaging;
 [assembly: AssemblyProduct("Hallow Photos")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Private photo and video backup from your phone to your PC")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace HallowPhotos
 {
     public static class Program
     {
-        public const string Version = "1.0";
+        public const string Version = "1.1";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -52,7 +52,7 @@ namespace HallowPhotos
                 var ts = PhotosSettings.Load(); ts.WriteReceive(); Thumbs.ShellOff = true;
                 var e = new Engine(ts); Directory.CreateDirectory(e.Lib.Root);
                 e.Lib.Scan(); e.Lib.ProcessIncoming();
-                foreach (var it in e.Lib.Index.Snapshot()) Thumbs.Make(e.Lib.Index.Full(it), it.Id, it.Type == "video");
+                foreach (var it in e.Lib.Index.Snapshot()) Thumbs.Make(e.Lib.Index.Full(it), it.Id, it.Type == "video", it.Rot);
                 Family.WriteStatus(e.StatusJson());
                 return 0;
             }
@@ -156,9 +156,12 @@ namespace HallowPhotos
             }
             catch { }
         }
+        // 1.1: you turned or deleted something in the viewer - the NAS copy (and status.json) catch up
+        public void Edited() { nasDirty = true; wake.Set(); Fire(); }
         void Loop()
         {
             var lastStatus = DateTime.MinValue; string lastJson = null;
+            try { Removals.Flush(Lib); } catch { }   // 1.1: deletes the app closed on before sending them on go to the Recycle Bin now
             while (true)
             {
                 try
@@ -169,14 +172,14 @@ namespace HallowPhotos
                         rescan = false; Scanning = true; Fire();
                         if (Lib.Scan((i, n) => { Activity = "Looking through your library - " + i.ToString("N0") + " of " + n.ToString("N0"); Fire(); }) > 0) nasDirty = true;
                         Scanning = false; Activity = ""; Fire();
-                        foreach (var it in Lib.Index.Snapshot()) Thumbs.Want(Lib.Index.Full(it), it.Id, it.Type == "video");
+                        foreach (var it in Lib.Index.Snapshot()) Thumbs.Want(Lib.Index.Full(it), it.Id, it.Type == "video", false, it.Rot);
                     }
                     var before = Lib.Index.Snapshot().Select(i => i.Id).ToList();
                     var n2 = Lib.ProcessIncoming();
                     if (n2 > 0)
                     {
                         nasDirty = true; var had = new HashSet<string>(before);
-                        foreach (var it in Lib.Index.Snapshot().Where(i => !had.Contains(i.Id))) Thumbs.Want(Lib.Index.Full(it), it.Id, it.Type == "video", true);
+                        foreach (var it in Lib.Index.Snapshot().Where(i => !had.Contains(i.Id))) Thumbs.Want(Lib.Index.Full(it), it.Id, it.Type == "video", true, it.Rot);
                     }
                     var p = ReadProgress(); var changedP = (p == null) != (Now == null) || (p != null && Now != null && (p.Done != Now.Done || p.Total != Now.Total));
                     Now = p; if (changedP) Fire();
