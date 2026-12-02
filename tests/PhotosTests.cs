@@ -7,7 +7,11 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace HallowPhotos.Tests
@@ -44,7 +48,7 @@ namespace HallowPhotos.Tests
             try
             {
                 Check("test mode: everything inside the temp folder", Paths.Dir.StartsWith(td) && Paths.DefaultLibrary.StartsWith(td) && Accent.FilePath.StartsWith(td));
-                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests();
+                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); DialogTests();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL crashed: " + e); }
             finally { try { Directory.Delete(td, true); } catch { } }
@@ -193,6 +197,92 @@ namespace HallowPhotos.Tests
             r = Nas.Run(lib, nas, false); Check("NAS gone again: offline, 2 pending (the new one, and the clash that is never written over)", r.State == "offline" && r.Pending == 2, "" + r.Pending);
             Directory.Move(share + "-away", share);
             r = Nas.Run(lib, nas, false); Check("retry when it's back: copied", r.State == "ok" && r.Copied == 1 && File.Exists(Path.Combine(nas, @"2025\02 February\new.jpg")));
+        }
+
+        // 1.1.1: Hallow Photos' own dialog in place of the Windows message boxes. The dialog really waits (its nested frame) and is
+        // answered by the test hook; the one real flow here (Mirror removals) uses a made-up library and settings in the temp folder.
+        class NoSource : PresentationSource   // a key event needs an input source; the card only reads the key
+        {
+            Visual root;
+            public override Visual RootVisual { get { return root; } set { root = value; } }
+            public override bool IsDisposed { get { return false; } }
+            protected override CompositionTarget GetCompositionTargetCore() { return null; }
+        }
+        static void DialogTests()
+        {
+            var here = Path.GetDirectoryName(Path.GetFullPath(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName));
+            var src = Path.Combine(Path.GetDirectoryName(here), "src");
+            var hits = new List<string>();
+            if (Directory.Exists(src))
+                foreach (var f in Directory.GetFiles(src, "*.cs"))
+                {
+                    var lines = File.ReadAllLines(f);
+                    for (int i = 0; i < lines.Length; i++) if (Regex.IsMatch(lines[i], @"MessageBox\s*\.\s*Show") && !lines[i].Contains("last-resort")) hits.Add(Path.GetFileName(f) + ":" + (i + 1));
+                }
+            Check("no Windows message box call in src", Directory.Exists(src) && hits.Count == 0, Directory.Exists(src) ? string.Join(", ", hits) : "no src folder next to tests");
+            Func<string, bool> usesBox = file =>
+            {
+                if (!File.Exists(file)) return true;
+                var bytes = File.ReadAllBytes(file); var needle = Encoding.ASCII.GetBytes("MessageBox\0");
+                for (int i = 0; i + needle.Length <= bytes.Length; i++) { int j = 0; while (j < needle.Length && bytes[i + j] == needle[j]) j++; if (j == needle.Length) return true; }
+                return false;
+            };
+            Check("HallowPhotos.exe and the tests don't reference MessageBox at all", !usesBox(Path.Combine(Path.GetDirectoryName(here), "HallowPhotos.exe")) && !usesBox(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName));
+
+            if (Application.Current == null) new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var s = new PhotosSettings { LibraryDir = Path.Combine(td, "LibDialogs"), NasDir = Path.Combine(td, "fakenas2", "photos") };
+            Program.LoadTheme(Application.Current, s, false);
+            var keepSnap = Snap.On; Snap.On = true;   // the window is built like --snap does (no tray, no timers) ...
+            var e = new Engine(s); var w = new MainWindow(e, true);
+            Snap.On = false;                           // ... and then asks like the real app
+            var keepOff = HallowDialog.Offscreen; HallowDialog.Offscreen = true;
+            int seen = 0, forced = 0; HallowDialog last = null;
+            Func<Func<HallowDialog, int>, Action, HallowDialog> run = (answer, show) =>
+            {
+                last = null;
+                HallowDialog.Shown = d => { seen++; last = d; int a = answer(d); if (a >= 0) d.Press(a); if (d.Waiting) { forced++; d.Cancel(); } };
+                try { show(); } finally { HallowDialog.Shown = null; }
+                return last;
+            };
+            Func<HallowDialog, Key, int> key = (d, k) => { var ev = new KeyEventArgs(Keyboard.PrimaryDevice, new NoSource(), 0, k) { RoutedEvent = Keyboard.PreviewKeyDownEvent }; d.Card.RaiseEvent(ev); return -1; };
+            try
+            {
+                bool r = true;
+                run(d => d.Safe, () => r = HallowDialog.Confirm(w, "Delete it?", "Made-up question.", "Delete for good", "Cancel", true));
+                Check("Confirm: the safe choice -> false", !r && last != null && !last.InWindow);
+                run(d => 0, () => r = HallowDialog.Confirm(w, "Delete it?", "Made-up question.", "Delete for good", "Cancel", true));
+                Check("Confirm: the action -> true", r);
+                run(d => key(d, Key.Escape), () => r = HallowDialog.Confirm(w, "Delete it?", "", "Delete for good", "Cancel", true));
+                Check("Esc -> the safe choice", !r && forced == 0);
+                run(d => key(d, Key.Enter), () => r = HallowDialog.Confirm(w, "Delete it?", "", "Delete for good", "Cancel", true));
+                Check("Enter with nothing focused -> the safe choice, never the action", !r && forced == 0);
+                var red = last.Buttons[0].Background as SolidColorBrush;
+                Check("the destructive action is red, the safe one a quiet Ghost button", red != null && red.Color == HallowDialog.Red && last.Buttons[1].Style == (Style)w.FindResource("Ghost"));
+                var layer = last.Card.Parent as Grid;
+                Check("the dimmed layer goes away and the window gets its own content back, switched on", layer != null && layer.Parent == null && w.Content is DockPanel && ((UIElement)w.Content).IsEnabled);
+                bool still = false, moved = false;
+                run(d => { var before = w.Content; w.Refresh(); w.Content = new DockPanel(); var lay = d.Card.Parent as Grid; still = d.Waiting; moved = lay != null && lay.Parent != null && ((Grid)lay.Parent) == w.Content; return d.Safe; },
+                    () => r = HallowDialog.Confirm(w, "Delete it?", "", "Delete for good", "Cancel", true));
+                Check("the window rebuilt while asking: still asking, the layer moves onto the new content", still && moved && !r);
+                w.Content = null; w = new MainWindow(e, true);   // a fresh window for the real flow
+
+                // Mirror removals asks first: Keep it off changes nothing; Turn on turns it on
+                w.ShowPage("nas");
+                Func<CheckBox> mirror = () => { var todo = new Stack<DependencyObject>(); todo.Push(w); while (todo.Count > 0) { var o = todo.Pop(); var cb = o as CheckBox; if (cb != null && cb.Content is TextBlock && ((TextBlock)cb.Content).Text.StartsWith("Mirror removals")) return cb; foreach (var c in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) todo.Push(c); } return null; };
+                var m = mirror();
+                Check("the Mirror removals switch is there (off)", m != null && m.IsChecked != true && !s.NasMirrorDeletes);
+                if (m != null)
+                {
+                    var asked = run(d => d.Safe, () => { m.IsChecked = true; m.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); });
+                    Check("turning it on asks first: [Turn on (red)] [Keep it off]", asked != null && asked.Title == "Turn on Mirror removals?" && asked.Danger && asked.Labels.SequenceEqual(new[] { "Turn on", "Keep it off" }));
+                    Check("Keep it off: still off, switch back off", !s.NasMirrorDeletes && m.IsChecked != true);
+                    m = mirror(); run(d => 0, () => { m.IsChecked = true; m.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); });
+                    Check("Turn on: on", s.NasMirrorDeletes);
+                    s.NasMirrorDeletes = false; s.Save();
+                }
+                Check("every dialog above was really shown", seen == 7, seen.ToString());
+            }
+            finally { HallowDialog.Shown = null; HallowDialog.Offscreen = keepOff; Snap.On = keepSnap; w.Content = null; }
         }
 
         static void StatusTests()

@@ -23,6 +23,11 @@ PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
 
+WHAT'S NEW IN 1.1.1
+- Hallow Photos' own dialogs: questions like "Turn on Mirror removals?" or "Update Hallow Photos?" open inside the window in
+  Hallow Photos' own look, instead of a plain Windows box. The buttons say what they do (Turn on / Keep it off), the risky one is
+  red, Enter picks the safe choice and Esc steps back. Same questions, same answers.
+
 WHAT'S NEW IN 1.1
 - Rotate and delete in the viewer. Turn a photo left or right (Ctrl+L / Ctrl+R) - the file itself is never changed,
   so nothing is lost and your phone's copy still matches. Delete (the Delete key) asks first, then moves the photo to

@@ -21,14 +21,14 @@ using System.Windows.Media.Imaging;
 [assembly: AssemblyProduct("Hallow Photos")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Private photo and video backup from your phone to your PC")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 namespace HallowPhotos
 {
     public static class Program
     {
-        public const string Version = "1.1";
+        public const string Version = "1.1.1";
         [STAThread]
         public static int Main(string[] args)
         {

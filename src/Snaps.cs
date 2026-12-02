@@ -53,10 +53,29 @@ namespace HallowPhotos
                         v.SnapTurn(90); Snap.Save(v, Path.Combine(dir, "viewer-rotated" + tag + ".png"), vw, vh); v.SnapTurn(-90);
                         v.SnapConfirm(); Snap.Save(v, Path.Combine(dir, "viewer-delete" + tag + ".png"), vw, vh);
                         v.SnapDelete(); Snap.Save(v, Path.Combine(dir, "viewer-undo" + tag + ".png"), vw, vh); v.SnapUndo();
+                        // 1.1.1: Hallow Photos' own dialog (no more Windows message boxes) as it shows over the window - it really waits;
+                        // the picture is taken from inside, then it answers its safe choice
+                        win.ShowPage("nas");
+                        Ask(win, Path.Combine(dir, "dialog-mirror" + tag + ".png"), w, h, () => HallowDialog.Confirm(win, "Turn on Mirror removals?", "When you delete a photo or video from the library on this PC, its copy on the NAS is moved into the \"" + Nas.RemovedFolder + "\" folder on the NAS (nothing is deleted there - empty that folder yourself when you're sure).\n\nOnly copies Hallow Photos made itself are ever moved.", "Turn on", "Keep it off", true));
+                        win.ShowPage("library");
+                        Ask(win, Path.Combine(dir, "dialog-update" + tag + ".png"), w, h, () => HallowDialog.Confirm(win, "Update Hallow Photos to v1.2?", "Albums you can share with the family, and faster thumbnails.\n\nYour library and settings stay as they are.", "Install update", "Not now", false));
+                        Ask(win, Path.Combine(dir, "dialog-crash" + tag + ".png"), w, h, () => HallowDialog.Confirm(win, "Hallow Photos closed unexpectedly last time", "A report was saved on this PC (nothing was sent anywhere). Open the folder with the report?", "Open folder", "Close", false));
+                        Ask(win, Path.Combine(dir, "dialog-uptodate" + tag + ".png"), w, h, () => HallowDialog.Info(win, "You're up to date", "You have the newest Hallow Photos (" + Program.Version + ")."));
                     }
+                    // the same dialog on its own (when the window is hidden in the tray, e.g. the crash note at a tray start)
+                    var pw = new Window { Background = Brushes.Transparent, Foreground = (Brush)app.Resources["Text"], FontFamily = new FontFamily("Segoe UI"), FontSize = 12.5 };
+                    var card = (System.Windows.Controls.Border)HallowDialog.Preview(null, "Hallow Photos closed unexpectedly last time", "A report was saved on this PC (nothing was sent anywhere). Open the folder with the report?", false, "Open folder", "Close");
+                    card.Margin = new Thickness(0); card.BorderBrush = (Brush)app.Resources["Line"]; card.BorderThickness = new Thickness(1); pw.Content = card;
+                    Snap.Save(pw, Path.Combine(dir, "dialog-window.png"), 440, 0);
                 }
             }
             finally { try { Directory.Delete(temp, true); } catch { } }
+        }
+        static void Ask(MainWindow win, string file, double w, double h, Action ask)
+        {
+            var keep = HallowDialog.Offscreen; HallowDialog.Offscreen = true;
+            HallowDialog.Shown = d => { Snap.Save(win, file, w, h); d.Cancel(); };
+            try { ask(); } finally { HallowDialog.Shown = null; HallowDialog.Offscreen = keep; }
         }
 
         // ~90 made-up photos over a few months, two albums, a few "videos" (made-up bytes with a made-up thumbnail), some from a phone

@@ -404,7 +404,7 @@ namespace HallowPhotos
             CheckBox mirror = null;
             mirror = Switch(p, "Mirror removals - when you remove something from the library, move its NAS copy into \"" + Nas.RemovedFolder + "\" on the NAS", S.NasMirrorDeletes, v =>
             {
-                if (v && !Snap.On && MessageBox.Show(this, "Turn on Mirror removals?\n\nWhen you delete a photo or video from the library on this PC, its copy on the NAS is moved into the \"" + Nas.RemovedFolder + "\" folder on the NAS (nothing is deleted there - empty that folder yourself when you're sure).\n\nOnly copies Hallow Photos made itself are ever moved.", "Hallow Photos", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) { mirror.IsChecked = false; return; }
+                if (v && !Snap.On && !HallowDialog.Confirm(this, "Turn on Mirror removals?", "When you delete a photo or video from the library on this PC, its copy on the NAS is moved into the \"" + Nas.RemovedFolder + "\" folder on the NAS (nothing is deleted there - empty that folder yourself when you're sure).\n\nOnly copies Hallow Photos made itself are ever moved.", "Turn on", "Keep it off", true)) { mirror.IsChecked = false; return; }
                 S.NasMirrorDeletes = v; S.Save();
             });
             p.Children.Add(Indented(S.NasMirrorDeletes ? "On: removals are mirrored into \"" + Nas.RemovedFolder + "\" on the NAS (never deleted)." : "Off (safer): the NAS keeps everything it ever got, even after you remove it here.", 11.5));
@@ -538,22 +538,23 @@ namespace HallowPhotos
                 {
                     S.LastUpdateCheck = DateTime.UtcNow.ToString("o"); S.Save();
                     if (Updater.IsNewer(r)) { pendingUpdate = r; updateBtn.Content = "Update to v" + Updater.Ver(r.Version); updateBtn.Visibility = Visibility.Visible; }
-                    else if (asked) MessageBox.Show(this, r == null ? "Couldn't reach GitHub to check." : "You have the newest Hallow Photos (" + Program.Version + ").", "Hallow Photos");
+                    else if (asked) HallowDialog.Info(this, r == null ? "Couldn't check for updates" : "You're up to date", r == null ? "Couldn't reach GitHub to check." : "You have the newest Hallow Photos (" + Program.Version + ").");
                 }));
             });
         }
         void InstallUpdate()
         {
             if (pendingUpdate == null) return;
-            if (MessageBox.Show(this, "Update Hallow Photos to v" + Updater.Ver(pendingUpdate.Version) + "?\n\n" + (pendingUpdate.Notes ?? "").Trim() + "\n\nYour library and settings stay as they are.", "Hallow Photos", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+            var notes = (pendingUpdate.Notes ?? "").Trim();
+            if (!HallowDialog.Confirm(this, "Update Hallow Photos to v" + Updater.Ver(pendingUpdate.Version) + "?", (notes.Length > 0 ? notes + "\n\n" : "") + "Your library and settings stay as they are.", "Install update", "Not now", false)) return;
             var err = Updater.Install(pendingUpdate);
-            if (err != null) MessageBox.Show(this, err, "Hallow Photos"); else Quit();
+            if (err != null) HallowDialog.Info(this, "The update didn't install", err, "Close"); else Quit();
         }
         void ShowCrashNotice()
         {
             var last = Crash.Last(); if (last == null) return; var name = Path.GetFileName(last);
             if (name == S.LastCrashShown) return; S.LastCrashShown = name; S.Save();
-            if (MessageBox.Show(this, "Hallow Photos closed unexpectedly last time. A report was saved on this PC (nothing was sent anywhere).\n\nOpen the folder with the report?", "Hallow Photos", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (HallowDialog.Confirm(this, "Hallow Photos closed unexpectedly last time", "A report was saved on this PC (nothing was sent anywhere). Open the folder with the report?", "Open folder", "Close", false))
                 try { Process.Start("explorer.exe", "\"" + Crash.Dir + "\""); } catch { }
         }
 
