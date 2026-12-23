@@ -25,6 +25,12 @@ PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
 
+WHAT'S NEW IN 1.3
+- Heart photos from your phone: with Hallow Remote 1.43, Hallow Photos for Android 1.7 can add a photo to Favourites or
+  take it out (the heart in its viewer, or press and hold a photo). It's the same heart as here, saved at once.
+- Duplicates: look-alikes can now be Looser (a crop, a filter, a slightly moved camera) and taken within a day or a week,
+  not only within 2 hours. Hallow Photos remembers your choice.
+
 WHAT'S NEW IN 1.2
 - A timeline grouped by day or month with a date bar down the side to jump to any month, fast even with huge libraries.
 - Favourites (the heart, or F), albums you make in the app, and "On this day" from earlier years.

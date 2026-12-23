@@ -16,7 +16,7 @@ using System.Windows.Media;
 
 namespace HallowPhotos.Tests
 {
-    public static class Run
+    public static partial class Run
     {
         static int pass, fail; static string td;
         static void Check(string name, bool ok, string info = "") { if (ok) { pass++; Console.WriteLine("PASS " + name); } else { fail++; Console.WriteLine("FAIL " + name + "  " + info); } }
@@ -48,7 +48,7 @@ namespace HallowPhotos.Tests
             try
             {
                 Check("test mode: everything inside the temp folder", Paths.Dir.StartsWith(td) && Paths.DefaultLibrary.StartsWith(td) && Accent.FilePath.StartsWith(td));
-                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); Photos12Tests(); DialogTests();
+                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); Photos12Tests(); DialogTests(); Photos13Tests();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL crashed: " + e); }
             finally { try { Directory.Delete(td, true); } catch { } }

@@ -21,14 +21,14 @@ using System.Windows.Media.Imaging;
 [assembly: AssemblyProduct("Hallow Photos")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Private photo and video backup from your phone to your PC")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace HallowPhotos
 {
     public static class Program
     {
-        public const string Version = "1.2";
+        public const string Version = "1.3";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -54,6 +54,17 @@ namespace HallowPhotos
                 e.Lib.Scan(); e.Lib.ProcessIncoming();
                 foreach (var it in e.Lib.Index.Snapshot()) Thumbs.Make(e.Lib.Index.Full(it), it.Id, it.Type == "video", it.Rot);
                 Family.WriteStatus(e.StatusJson());
+                return 0;
+            }
+            // 1.3: "--serve" (developer tests only - refused without HALLOW_PHOTOS_TESTDIR): the engine and its family pipe (the ".test" one)
+            // without a window or tray, for the cross tests that heart photos through Hallow Remote; ends after 15 minutes at most
+            if (args.Contains("--serve"))
+            {
+                if (!Paths.TestMode) return 3;
+                Thumbs.ShellOff = true;
+                var ts = PhotosSettings.Load(); var e = new Engine(ts); Directory.CreateDirectory(e.Lib.Root);
+                e.Start();
+                Thread.Sleep(TimeSpan.FromMinutes(15));
                 return 0;
             }
             if (args.Any(a => a.StartsWith("--") && a != "--tray")) return 3;   // unknown flag: do nothing (never start the real app by accident)
@@ -240,13 +251,15 @@ namespace HallowPhotos
         }
         public void WriteStatus(string json) { if (!Snap.On) Family.WriteStatus(json); }
         public Action ShowWindow;
-        string Command(string line)
+        public event Action Hearts;   // 1.3: a heart changed from outside the window (the pipe) - the open page and viewer draw it again
+        public string Command(string line)
         {
-            if (line == "ping") return "ok " + Family.Json(new Dictionary<string, object> { { "app", "Photos" }, { "version", Program.Version }, { "look", Look.IsLight ? "light" : "dark" } });
+            if (line == "ping") return "ok " + Family.Json(new Dictionary<string, object> { { "app", "Photos" }, { "version", Program.Version }, { "look", Look.IsLight ? "light" : "dark" }, { "fav", 1 } });   // 1.3: "fav" - it takes "fav <id> on|off"
             if (line == "status") return "ok " + StatusJson();
             if (line == "show") { if (ShowWindow != null) ShowWindow(); return "ok"; }
             if (line == "scan") { Rescan(); return "ok"; }
             if (line == "nas-copy") { if (string.IsNullOrWhiteSpace(S.NasDir)) return "error no NAS folder set"; NasNow(); return "ok"; }
+            if (line.StartsWith("fav ")) { bool changed; var r = Moments.FavCommand(Lib, line.Substring(4), out changed); if (changed) { Edited(); var h = Hearts; if (h != null) try { h(); } catch { } } return r; }   // 1.3: a heart from the phone
             return "error unknown command";
         }
     }

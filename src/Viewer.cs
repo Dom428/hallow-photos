@@ -144,6 +144,9 @@ namespace HallowPhotos
         void StopMedia() { if (media != null) { try { media.Stop(); media.Close(); } catch { } media = null; } playBtn.Visibility = Visibility.Collapsed; }
         void Toggle() { if (media == null) return; if ((string)playBtn.Content == "Pause") { media.Pause(); playBtn.Content = "Play"; } else { media.Play(); playBtn.Content = "Pause"; } }
         Image shown;
+        void HeartLook(Item it) { favBtn.Content = "Favourite"; favBtn.ToolTip = it.Fav ? "Unfavourite (F)" : "Favourite (F)"; favBtn.Foreground = it.Fav ? AccentFill : Res("Text"); }
+        // 1.3: a heart set from the phone (the family pipe) while this photo is open - only the button changes, a playing video goes on
+        public void RefreshHeart() { if (items.Count > 0) HeartLook(items[index]); }
         public void ShowItem()
         {
             StopMedia(); stage.Children.Clear(); shown = null;
@@ -152,8 +155,7 @@ namespace HallowPhotos
             if (empty) { title.Text = "Nothing left here"; info.Text = ""; stage.Children.Add(Message("The last one went to Trash - Undo, or restore it from Library > More > Trash.")); return; }
             var it = items[index]; var file = Lib.Index.Full(it);
             leftBtn.Visibility = rightBtn.Visibility = cropBtn.Visibility = it.Type == "video" ? Visibility.Collapsed : Visibility.Visible;
-            favBtn.Content = "Favourite"; favBtn.ToolTip = it.Fav ? "Unfavourite (F)" : "Favourite (F)";
-            favBtn.Foreground = it.Fav ? AccentFill : Res("Text");
+            HeartLook(it);
             title.Text = MainWindow.MonthTitle(it.Taken).Split(' ')[0] + " " + it.Taken.Day + ", " + it.Taken.Year + "  ·  " + it.Taken.ToString("HH:mm");
             var parts = new List<string> { it.Name, MainWindow.Size(it.Size) };
             if (it.W > 0) parts.Add(it.Rot == 90 || it.Rot == 270 ? it.H + " x " + it.W : it.W + " x " + it.H);   // as it's shown

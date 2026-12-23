@@ -321,13 +321,15 @@ namespace HallowPhotos
         double DupeRows(List<GridRow> rows, double y, List<Item> all, double width)
         {
             current = new List<Item>();
-            if (dupes == null && !fingerprinting) dupes = Dupes.Find(all, E.Lib.Extras(), Dupes.LoadNotDupes());
+            if (dupes == null && !fingerprinting) dupes = Dupes.Find(all, E.Lib.Extras(), Dupes.LoadNotDupes(), Dupes.DistanceFor(S.Similar), Dupes.WindowFor(S.SimilarHours));
             var list = dupes ?? new List<DupeGroup>();
             var back = Ghost("Photos"); back.Content = "All photos"; back.Click += (s, e) => SetView("photos"); DockPanel.SetDock(back, Dock.Left); back.Margin = new Thickness(-8, 0, 8, 0); subBar.Children.Add(back);
             int exact = list.Count(g => g.Exact), alike = list.Count - exact;
             SubTitle("Duplicates", fingerprinting ? dupeStatus : list.Count == 0 ? null : (exact > 0 ? exact + (exact == 1 ? " exact copy" : " exact copies") : "") + (exact > 0 && alike > 0 ? " · " : "") + (alike > 0 ? alike + (alike == 1 ? " set of look-alikes" : " sets of look-alikes") : ""));
+            var opt = SimilarOptions(); opt.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));   // 1.3: how alike, how far apart (two lines only if one is too narrow)
+            y = Layout.Add(rows, y, new GridRow { Kind = RowKind.Card, H = opt.DesiredSize.Width > width ? 80 : 44, Make = SimilarOptions });
             if (fingerprinting && list.Count == 0) return Layout.Add(rows, y, Note("Comparing your photos...", "Each photo gets a small fingerprint once (kept with the library) - after that this is quick."));
-            if (list.Count == 0) return Layout.Add(rows, y, Note("No duplicates", "No copies of the same photo, and no look-alikes taken close together. Photos you keep anyway (Not duplicates) stay out of this list."));
+            if (list.Count == 0) return Layout.Add(rows, y, Note("No duplicates", "No copies of the same photo, and no look-alikes taken close together (try Looser or a wider time above). Photos you keep anyway (Not duplicates) stay out of this list."));
             double t = Math.Min(200, Math.Max(120, Math.Floor((width - 32) / 4) - 10));
             foreach (var g in list)
             {
@@ -335,6 +337,21 @@ namespace HallowPhotos
                 y = Layout.Add(rows, y, new GridRow { Kind = RowKind.Dupe, Dupe = g, Tile = t, H = 16 + 46 + lines * (t + 64) + 16 + 12 });
             }
             return y;
+        }
+        // 1.3: Look-alikes - Close / Looser, taken within 2 hours / a day / a week (remembered; exact copies are always shown)
+        FrameworkElement SimilarOptions()
+        {
+            var wp = new WrapPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+            Func<string, TextBlock> label = t => new TextBlock { Text = t, Foreground = Res("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 4) };
+            Action redo = () => { S.Save(); dupes = null; keepOf.Clear(); FillGrid(true); };
+            var how = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 14, 0) };
+            how.Children.Add(label("Look-alikes"));
+            how.Children.Add(Pills(new[] { new[] { "close", "Very alike" }, new[] { "looser", "Looser" } }, S.Similar == "looser" ? "looser" : "close", k => { S.Similar = k; redo(); }));
+            var when = new StackPanel { Orientation = Orientation.Horizontal };
+            when.Children.Add(label("Within"));
+            when.Children.Add(Pills(new[] { new[] { "2", "2 hours" }, new[] { "24", "A day" }, new[] { "168", "A week" } }, Dupes.WindowHours.Contains(S.SimilarHours) ? S.SimilarHours.ToString(CultureInfo.InvariantCulture) : "2", k => { S.SimilarHours = int.Parse(k, CultureInfo.InvariantCulture); redo(); }));
+            wp.Children.Add(how); wp.Children.Add(when);
+            return wp;
         }
         void StartFingerprints()
         {
@@ -368,7 +385,7 @@ namespace HallowPhotos
             var span = g.Items.Max(i => i.Taken) - g.Items.Min(i => i.Taken);
             var hs = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             hs.Children.Add(new TextBlock { Text = g.Exact ? "The same photo, " + g.Items.Count + " times" : g.Items.Count + " look-alikes", FontSize = 13.5, FontWeight = FontWeights.SemiBold });
-            hs.Children.Add(new TextBlock { Text = g.Exact ? "Exactly the same file content in different folders" : "Taken " + (span.TotalMinutes < 1 ? "within a minute" : span.TotalMinutes < 60 ? "within " + Math.Ceiling(span.TotalMinutes) + " minutes" : "within " + Math.Ceiling(span.TotalHours) + " hours") + " - pick the one to keep", Foreground = Res("Muted"), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
+            hs.Children.Add(new TextBlock { Text = g.Exact ? "Exactly the same file content in different folders" : "Taken " + (span.TotalMinutes < 1 ? "within a minute" : span.TotalMinutes < 60 ? "within " + Math.Ceiling(span.TotalMinutes) + " minutes" : span.TotalHours < 48 ? "within " + Math.Ceiling(span.TotalHours) + " hours" : "within " + Math.Ceiling(span.TotalDays) + " days") + " - pick the one to keep", Foreground = Res("Muted"), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
             head.Children.Add(hs); sp.Children.Add(head);
             var wrap = new WrapPanel();
             foreach (var it in g.Items)
@@ -690,6 +707,12 @@ namespace HallowPhotos
             sp.Children.Add(new TextBlock { Text = a.Count.ToString("N0") + (a.Count == 1 ? " item" : " items") + (a.Own == null ? " · folder" : ""), Foreground = Res("Muted"), FontSize = 11.5, Margin = new Thickness(2, 1, 0, 0) });
             sp.MouseLeftButtonUp += (s, e) => { albumOpen = (a.Own != null ? "a:" + a.Own.Id : "f:" + a.Name); selected.Clear(); FillGrid(false); };
             return sp;
+        }
+        // 1.3: a heart set from the phone - the hearts on the page and in an open viewer, as if you'd clicked it here
+        void HeartsChanged()
+        {
+            if (timeline != null && page == "library") { if (view == "favourites") FillGrid(true); else timeline.Rebuild(); if (Selecting) UpdateSelBar(); }
+            foreach (Window w in OwnedWindows) { var v = w as Viewer; if (v != null) v.RefreshHeart(); }
         }
         void OpenViewer(List<Item> all, int index) { if (all == null || all.Count == 0) return; var v = new Viewer(E, all, index) { Owner = this }; v.Show(); }
 

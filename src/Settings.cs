@@ -46,7 +46,9 @@ namespace HallowPhotos
         [DataMember] public double WinW = 1000, WinH = 700;
         [DataMember] public string View = "photos";        // photos / favourites / albums / map (1.0 and 1.1 wrote "timeline" = photos)
         [DataMember] public string Group = "day";          // 1.2: the timeline under day headings ("day") or month headings only ("month")
-        [OnDeserializing] void D(StreamingContext c) { LibraryDir = ""; Receive = true; MaxMB = 16384; NasDir = ""; NasAuto = true; NasMirrorDeletes = false; TrayOnClose = true; UseHallowAccent = true; Look = "follow"; LastUpdateCheck = ""; LastCrashShown = ""; WinW = 1000; WinH = 700; View = "photos"; Group = "day"; }
+        [DataMember] public string Similar = "close";      // 1.3: look-alikes - "close" (at most 4 of the 64 fingerprint bits differ) or "looser" (8)
+        [DataMember] public int SimilarHours = 2;          // 1.3: look-alikes taken within 2 hours, a day (24) or a week (168) of each other
+        [OnDeserializing] void D(StreamingContext c) { LibraryDir = ""; Receive = true; MaxMB = 16384; NasDir = ""; NasAuto = true; NasMirrorDeletes = false; TrayOnClose = true; UseHallowAccent = true; Look = "follow"; LastUpdateCheck = ""; LastCrashShown = ""; WinW = 1000; WinH = 700; View = "photos"; Group = "day"; Similar = "close"; SimilarHours = 2; }
 
         public string Library { get { return string.IsNullOrWhiteSpace(LibraryDir) ? Paths.DefaultLibrary : LibraryDir; } }
         public string Incoming { get { return Path.Combine(Library, Paths.IncomingName); } }

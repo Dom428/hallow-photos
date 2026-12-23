@@ -120,6 +120,28 @@ namespace HallowPhotos
             return on;
         }
 
+        // ---- 1.3: "fav <id> on|off" from the family pipe (Hallow Remote 1.43, for Hallow Photos for Android): the same heart as in the
+        // app - kept in memory and saved to library.json at once. The id is the item's own (16 hex); one in Trash, or one that isn't in the
+        // library, is refused. Replies "ok {"id","fav","favourites"}" or "error <why>" (the words Remote shows on the phone).
+        static readonly System.Text.RegularExpressions.Regex IdForm = new System.Text.RegularExpressions.Regex("^[0-9a-f]{16}$");
+        public static string FavCommand(Library lib, string args, out bool changed)
+        {
+            changed = false;
+            var p = (args ?? "").Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length != 2 || (p[1] != "on" && p[1] != "off")) return "error usage: fav <id> on|off";
+            if (!IdForm.IsMatch(p[0])) return "error not a photo id";
+            var on = p[1] == "on"; Item it;
+            lock (lib.Index.Lock)
+            {
+                it = lib.Index.ById(p[0]);
+                if (it != null && it.Fav != on) { it.Fav = on; changed = true; }
+            }
+            if (it == null) return lib.Trash.List().Any(e => e.It.Id == p[0]) ? "error that photo is in Trash on your PC" : "error that photo isn't in the library on your PC";
+            if (changed) { lib.Index.Save(); if (lib.Changed != null) lib.Changed(); }
+            int count; lock (lib.Index.Lock) count = lib.Index.Items.Count(i => i.Fav);
+            return "ok " + Family.Json(new Dictionary<string, object> { { "id", it.Id }, { "fav", on }, { "favourites", count } });
+        }
+
         // ---- "On this day": photos taken on today's day and month in earlier years, the most recent year first
         public static List<Memory> OnThisDay(IEnumerable<Item> items, DateTime today)
         {

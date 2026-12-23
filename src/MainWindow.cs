@@ -60,6 +60,7 @@ namespace HallowPhotos
             var pending = 0;
             E.Changed += () => { if (Interlocked.Exchange(ref pending, 1) == 0) Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { pending = 0; Refresh(); })); };
             Thumbs.Made = id => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ThumbReady(id)));
+            E.Hearts += () => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(HeartsChanged));   // 1.3: a heart from the phone
             Look.WatchSystem(Dispatcher, () => { if (Look.Normalize(S.Look) == Look.Follow) ApplyLook(); });
             if (!startHidden) Show();
             new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (s, e) => Refresh(), Dispatcher).Start();

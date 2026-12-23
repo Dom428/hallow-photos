@@ -50,6 +50,7 @@ namespace HallowPhotos
                         win.SnapView("map", null); Snap.Save(win, Path.Combine(dir, "map" + tag + ".png"), w, h);
                         win.SnapMapPick(); Snap.Save(win, Path.Combine(dir, "map-pin" + tag + ".png"), w, h);
                         win.SnapView("duplicates", null); Snap.Save(win, Path.Combine(dir, "duplicates" + tag + ".png"), w, h);
+                        e.S.Similar = "looser"; e.S.SimilarHours = 168; win.SnapView("duplicates", null); Snap.Save(win, Path.Combine(dir, "duplicates-looser" + tag + ".png"), w, h); e.S.Similar = "close"; e.S.SimilarHours = 2;   // 1.3
                         win.SnapView("trash", null); Snap.Save(win, Path.Combine(dir, "trash" + tag + ".png"), w, h);
                         win.SnapSelect(2); Snap.Save(win, Path.Combine(dir, "trash-select" + tag + ".png"), w, h); win.SnapSelect(0);
                         if (w > 900) { var mc = new Window { Background = Brushes.Transparent, Foreground = (Brush)app.Resources["Text"], FontFamily = new FontFamily("Segoe UI"), FontSize = 12.5, Content = win.SnapMenu() }; Snap.Save(mc, Path.Combine(dir, "more-menu.png"), 220, 0); }
