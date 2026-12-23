@@ -457,9 +457,36 @@ namespace HallowPhotos.Tests
             bool tight = true; for (int k = 1; k < rows.Count; k++) if (Math.Abs(rows[k].Y - (rows[k - 1].Y + rows[k - 1].H)) > 0.001) tight = false;
             Check("layout: rows stack exactly (each top = the last one's bottom)", tight && Math.Abs(end - (rows.Last().Y + rows.Last().H)) < 0.001);
             Check("layout: tiles fill the width", cols >= 5 && cols * (tile + Layout.Gap) <= 940 && Layout.Cols(500) == 3);
-            Check("layout: a month heading before each month, a day heading before each day", rows[0].Kind == RowKind.Month && rows[1].Kind == RowKind.Day && rows.Count(r => r.Kind == RowKind.Month) == many.Select(i => i.Taken.Year * 12 + i.Taken.Month).Distinct().Count());
+            Check("layout: a month heading before each month, a heading for each day (packed or its own row)", rows[0].Kind == RowKind.Month && rows.Count(r => r.Kind == RowKind.Month) == many.Select(i => i.Taken.Year * 12 + i.Taken.Month).Distinct().Count() && rows.Sum(r => r.Kind == RowKind.Day ? 1 : r.Days != null ? r.Days.Count : 0) == many.Select(i => i.Taken.Date).Distinct().Count());
+            var sparse = new List<Item>(); var sd = new DateTime(2026, 11, 27, 20, 0, 0);   // 50,000 more, 1-4 a day (a quieter camera)
+            while (sparse.Count < 50000) { var c4 = rnd.Next(1, 5); for (int q = 0; q < c4 && sparse.Count < 50000; q++) sparse.Add(Fake(1000000 + sparse.Count, sd.AddMinutes(-q * 7))); sd = sd.AddDays(-1); }
+            var srows = new List<GridRow>(); sw.Restart(); Layout.Photos(srows, 0, sparse, cols, tile, true); sw.Stop();
+            var unpacked = sparse.GroupBy(i => i.Taken.Date).Sum(g => 1 + (g.Count() + cols - 1) / cols) + sparse.Select(i => i.Taken.Year * 12 + i.Taken.Month).Distinct().Count(); var packedN = srows.Count(r => r.Days != null);
+            Check("layout: 50,000 items, 1-4 a day, packed in " + sw.ElapsedMilliseconds + " ms: " + srows.Count + " rows instead of " + unpacked, srows.Count < unpacked * 0.5 && packedN > 1000 && sw.ElapsedMilliseconds < 1500 && srows.Where(r => r.Kind == RowKind.Tiles).SelectMany(r => r.Items).SequenceEqual(sparse));
             var rowsM = new List<GridRow>(); Layout.Photos(rowsM, 0, many, cols, tile, false);
             Check("layout: by month has no day headings and fewer rows", rowsM.All(r => r.Kind != RowKind.Day) && rowsM.Count < rows.Count);
+            // ---- 1.2: short days share a row (each with its own heading); a long day gets its own rows
+            var pk = new List<Item>(); var pd = new DateTime(2026, 6, 30, 20, 0, 0); int pid = 700000;
+            Action<DateTime, int> day = (dd, cnt) => { for (int q = 0; q < cnt; q++) pk.Add(Fake(pid++, dd.AddMinutes(-q))); };
+            day(pd, 2); day(pd.AddDays(-1), 1); day(pd.AddDays(-2), 3); day(pd.AddDays(-3), 2); day(pd.AddDays(-4), 9); day(pd.AddDays(-5), 1); day(new DateTime(2026, 5, 31, 12, 0, 0), 1);
+            var prow = new List<GridRow>(); double pt = 120; int pc = 6;   // 6 across: 6 x 126 = 756 px
+            var pend = Layout.Photos(prow, 0, pk, pc, pt, true);
+            var packs = prow.Where(r => r.Days != null).ToList();
+            Check("pack: 2 + 1 + 3 days fill a row of 6; the next 2-day starts the next row", packs.Count >= 2 && packs[0].Days.Select(d => d.Count).SequenceEqual(new[] { 2, 1, 3 }) && packs[1].Days.Select(d => d.Count).SequenceEqual(new[] { 2 }), string.Join(" | ", packs.Select(p => string.Join(",", p.Days.Select(d => d.Count)))));
+            Check("pack: segments side by side, never overlapping or past the row; spare room goes between days", packs.All(p => p.Days.Zip(p.Days.Skip(1), (x1, x2) => x2.X >= x1.X + x1.Count * (pt + Layout.Gap) - 0.01 && x2.X <= x1.X + x1.Count * (pt + Layout.Gap) + Layout.DayGap + 0.01).All(b => b) && p.Days[0].X == 0 && p.Days.Last().X + p.Days.Last().Count * (pt + Layout.Gap) <= pc * (pt + Layout.Gap) + 0.01));
+            var two = new List<GridRow>(); var tw = new List<Item>(); pid = 710000; for (int q = 0; q < 3; q++) for (int z = 0; z <= q % 2; z++) tw.Add(Fake(pid++, new DateTime(2026, 4, 20 - q, 10, 0, 0).AddMinutes(-z)));
+            Layout.Photos(two, 0, tw, 6, 120, true); var tp = two.First(r => r.Days != null);
+            Check("pack: with room to spare, days get the full extra gap", tp.Days.Count == 3 && Math.Abs(tp.Days[1].X - (1 * 126 + Layout.DayGap)) < 0.01 && Math.Abs(tp.Days[2].X - (3 * 126 + 2 * Layout.DayGap)) < 0.01, string.Join(",", tp.Days.Select(d => d.X)));
+            var longIdx = prow.FindIndex(r => r.Kind == RowKind.Day);
+            Check("pack: a day wider than a row gets its own heading row and full rows (6 + 3)", longIdx > 0 && prow[longIdx].Head == Layout.DayTitle(pd.AddDays(-4).Date) && prow[longIdx + 1].Items.Count == 6 && prow[longIdx + 2].Items.Count == 3 && prow[longIdx + 1].Days == null);
+            Check("pack: the short day after a long one starts a new packed row", prow[longIdx + 3].Days != null && prow[longIdx + 3].Days[0].Date == pd.AddDays(-5).Date);
+            Check("pack: a new month never shares a row", prow[longIdx + 4].Kind == RowKind.Month && prow[longIdx + 5].Days != null && prow[longIdx + 5].Items.All(x => x.Taken.Month == 5));
+            Check("pack: every item once, in order; Start + index is its place (for the viewer)", prow.Where(r => r.Kind == RowKind.Tiles).SelectMany(r => r.Items).SequenceEqual(pk) && prow.Where(r => r.Kind == RowKind.Tiles).All(r => r.Items.Select((x, q) => pk[r.Start + q] == x).All(b => b)));
+            Check("pack: a packed row holds its headings (row height = heading + tile)", packs.All(p => Math.Abs(p.H - (Layout.DayH + pt + Layout.Gap)) < 0.01));
+            var j1 = Layout.JumpRow(prow, packs[1].Y + 30); var j2 = Layout.JumpRow(prow, prow[longIdx + 5].Y + 5);
+            Check("scrubber: a jump into a packed row lands on its month heading", prow[j1].Kind == RowKind.Month && prow[j1].Date == new DateTime(2026, 6, 1) && prow[j2].Kind == RowKind.Month && prow[j2].Date == new DateTime(2026, 5, 1));
+            var monthsRows = new List<GridRow>(); Layout.Photos(monthsRows, 0, pk, pc, pt, false);
+            Check("month view as before: no packed rows", monthsRows.All(r => r.Days == null) && monthsRows.Count(r => r.Kind == RowKind.Tiles) == 4);
             var mid = rows[rows.Count / 2];
             Check("layout: the row at a height (binary search)", rows[Layout.RowAt(rows, mid.Y + 1)] == mid && Layout.RowAt(rows, -5) == 0 && Layout.RowAt(rows, end + 100) == rows.Count - 1);
             var mr = Layout.MonthRow(rows, 2020, 6);

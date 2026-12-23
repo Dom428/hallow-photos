@@ -553,6 +553,20 @@ namespace HallowPhotos
                 case RowKind.Card: return r.Make != null ? r.Make() : new Border();
                 default:
                     {
+                        if (r.Days != null)   // short days side by side, each with its own heading
+                        {
+                            var c = new Canvas();
+                            foreach (var d in r.Days)
+                            {
+                                var sw = d.Count * (r.Tile + Layout.Gap) - Layout.Gap;
+                                var head = new TextBlock { Text = d.Head, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = Res("Soft"), TextTrimming = TextTrimming.CharacterEllipsis, Width = sw, ToolTip = d.Head };
+                                Canvas.SetLeft(head, d.X); Canvas.SetTop(head, Layout.DayH - 23); c.Children.Add(head);
+                                var tiles = new StackPanel { Orientation = Orientation.Horizontal };
+                                for (int i = d.From; i < d.From + d.Count; i++) tiles.Children.Add(Tile(r.Items[i], r.Tile, r.All, r.Start + i));
+                                Canvas.SetLeft(tiles, d.X); Canvas.SetTop(tiles, Layout.DayH); c.Children.Add(tiles);
+                            }
+                            return c;
+                        }
                         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
                         for (int i = 0; i < r.Items.Count; i++) row.Children.Add(Tile(r.Items[i], r.Tile, r.All, r.Start + i));
                         return row;
@@ -686,7 +700,7 @@ namespace HallowPhotos
         public void SnapView(string v, string album) { search.Text = ""; SetView(v); if (album != null) { var own = E.Albums.All.FirstOrDefault(a => a.Name == album); albumOpen = own != null ? "a:" + own.Id : "f:" + album; } FillGrid(false); }
         public void SnapScroll(double frac) { timeline.Offset = frac * timeline.Total; }
         public void SnapScrub(double frac) { timeline.SnapBubble(frac); }
-        public void SnapSelect(int n) { selected.Clear(); foreach (var i in timeline.Rows.Where(r => r.Kind == RowKind.Tiles && r.Items != null && r.Y >= timeline.Offset).SelectMany(r => r.Items).Take(n)) selected.Add(i); UpdateSelBar(); timeline.Rebuild(); }
+        public void SnapSelect(int n) { selected.Clear(); foreach (var i in timeline.Rows.Where(r => r.Kind == RowKind.Tiles && r.Items != null && r.Y >= timeline.Offset - 1).SelectMany(r => r.Items).Take(n)) selected.Add(i); UpdateSelBar(); timeline.Rebuild(); }
         public void SnapMapPick() { var c = map.Biggest(); if (c != null) { mapPick = c; FillGrid(false); } }
         public void SnapNewAlbum() { NewAlbum(Picked()); }
         public void SnapCloseAsk() { CloseAsk(); }

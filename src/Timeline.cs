@@ -18,13 +18,15 @@ namespace HallowPhotos
     {
         public RowKind Kind; public string Head, Sub; public double Tile, Y, H; public DateTime Date; public bool Dated;
         public List<Item> Items; public List<Item> All; public int Start;   // Tiles: these items, at Start in All (for the viewer)
+        public List<DaySeg> Days;   // a row of short days side by side: each with its own heading above its tiles (null: plain tiles)
         public List<AlbumCard> Albums; public List<Memory> Mem; public DupeGroup Dupe; public Func<FrameworkElement> Make;
     }
+    public class DaySeg { public string Head; public DateTime Date; public int From, Count; public double X; }   // From: index in the row's Items; X: left edge
     public class AlbumCard { public string Name; public int Count; public Item Cover; public Album Own; }
 
     public static class Layout
     {
-        public const double MonthH = 54, DayH = 34, Gap = 6, ScrubW = 44;
+        public const double MonthH = 54, DayH = 34, Gap = 6, ScrubW = 44, DayGap = 14;   // DayGap: extra space between days sharing a row
         static readonly string[] Months = CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
         static readonly string[] Days = CultureInfo.InvariantCulture.DateTimeFormat.AbbreviatedDayNames;
         public static string MonthTitle(DateTime t) { return Months[t.Month - 1] + " " + t.Year; }
@@ -48,16 +50,41 @@ namespace HallowPhotos
                 while (j < n && items[j].Taken.Year == m0.Year && items[j].Taken.Month == m0.Month) { if (items[j].Type == "video") videos++; else photos++; j++; }
                 y = Add(rows, y, new GridRow { Kind = RowKind.Month, Head = MonthTitle(m0), Sub = Count(photos, videos), Date = new DateTime(m0.Year, m0.Month, 1), Dated = true, H = MonthH });
                 if (byDay)
+                {
+                    // short days share a row (Google Photos style); a day never splits unless it's wider than a row - then it gets
+                    // its own heading row and full rows of tiles
+                    double width = cols * (tile + Gap); int used = 0; GridRow pack = null;
                     for (int k = i; k < j; )
                     {
                         var d0 = items[k].Taken.Date; int e = k; while (e < j && items[e].Taken.Date == d0) e++;
-                        y = Add(rows, y, new GridRow { Kind = RowKind.Day, Head = DayTitle(d0), Sub = (e - k).ToString("N0"), Date = d0, Dated = true, H = DayH });
-                        y = Tiles(rows, y, items, k, e, cols, tile); k = e;
+                        int cnt = e - k;
+                        if (pack != null && used + cnt > cols) { y = Add(rows, y, Spread(pack, width, tile)); pack = null; }
+                        if (cnt > cols)
+                        {
+                            y = Add(rows, y, new GridRow { Kind = RowKind.Day, Head = DayTitle(d0), Sub = cnt.ToString("N0"), Date = d0, Dated = true, H = DayH });
+                            y = Tiles(rows, y, items, k, e, cols, tile);
+                        }
+                        else
+                        {
+                            if (pack == null) { pack = new GridRow { Kind = RowKind.Tiles, Items = new List<Item>(), All = items, Start = k, Tile = tile, H = DayH + tile + Gap, Date = d0, Dated = true, Days = new List<DaySeg>() }; used = 0; }
+                            pack.Days.Add(new DaySeg { Head = DayTitle(d0), Date = d0, From = pack.Items.Count, Count = cnt });
+                            pack.Items.AddRange(items.GetRange(k, cnt)); used += cnt;
+                        }
+                        k = e;
                     }
+                    if (pack != null) y = Add(rows, y, Spread(pack, width, tile));
+                }
                 else y = Tiles(rows, y, items, i, j, cols, tile);
                 i = j;
             }
             return y;
+        }
+        // days packed by whole tiles; the room left over (if any) goes between them, at most DayGap each
+        static GridRow Spread(GridRow pack, double width, double tile)
+        {
+            var slack = width - pack.Items.Count * (tile + Gap); var g = pack.Days.Count > 1 ? Math.Max(0, Math.Min(DayGap, slack / (pack.Days.Count - 1))) : 0;
+            for (int s = 0; s < pack.Days.Count; s++) pack.Days[s].X = pack.Days[s].From * (tile + Gap) + s * g;
+            return pack;
         }
         static double Tiles(List<GridRow> rows, double y, List<Item> items, int from, int to, int cols, double tile)
         {
@@ -73,6 +100,14 @@ namespace HallowPhotos
             return best;
         }
         // the first month heading of a month (for "jump to July 2024"), or -1
+        // where a scrubber jump to height y lands: the heading of the month there
+        public static int JumpRow(List<GridRow> rows, double y)
+        {
+            if (rows.Count == 0) return -1;
+            var k = RowAt(rows, y);
+            while (k > 0 && rows[k].Kind != RowKind.Month && rows[k].Dated && rows[k - 1].Dated && rows[k - 1].Date.Year == rows[k].Date.Year && rows[k - 1].Date.Month == rows[k].Date.Month) k--;
+            return k;
+        }
         public static int MonthRow(List<GridRow> rows, int year, int month)
         {
             for (int i = 0; i < rows.Count; i++) if (rows[i].Kind == RowKind.Month && rows[i].Date.Year == year && rows[i].Date.Month == month) return i;
@@ -194,10 +229,8 @@ namespace HallowPhotos
         {
             var h = ScrubH - 16; if (total <= ViewH || h <= 0) return;
             var at = Math.Max(0, Math.Min(1, (y - 8) / h)) * total;
-            var k = Layout.RowAt(rows, at);
-            // land on the heading of the month there, so a jump starts at the top of a month
-            while (k > 0 && rows[k].Kind != RowKind.Month && rows[k].Dated && rows[k - 1].Dated && rows[k - 1].Date.Year == rows[k].Date.Year && rows[k - 1].Date.Month == rows[k].Date.Month) k--;
-            Offset = rows.Count == 0 ? 0 : rows[k].Y;
+            var k = Layout.JumpRow(rows, at);   // the heading of the month there, so a jump starts at the top of a month
+            Offset = k < 0 ? 0 : rows[k].Y;
         }
         void ShowBubble(double y)
         {
