@@ -48,7 +48,7 @@ namespace HallowPhotos.Tests
             try
             {
                 Check("test mode: everything inside the temp folder", Paths.Dir.StartsWith(td) && Paths.DefaultLibrary.StartsWith(td) && Accent.FilePath.StartsWith(td));
-                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); DialogTests();
+                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); Photos12Tests(); DialogTests();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL crashed: " + e); }
             finally { try { Directory.Delete(td, true); } catch { } }
@@ -301,7 +301,7 @@ namespace HallowPhotos.Tests
             Check("search by date words", MainWindow.Matches(new Item { Taken = new DateTime(2024, 7, 3), P = "a.jpg" }, "july 2024") && MainWindow.Matches(new Item { Taken = new DateTime(2023, 12, 24), P = "a.jpg" }, "2023-12-24") && !MainWindow.Matches(new Item { Taken = new DateTime(2024, 7, 3), P = "a.jpg" }, "august"));
         }
 
-        // 1.1: rotate (kept in the index, the file never changes) and delete (held for Undo, then the Recycle Bin - here the STAND-IN in the
+        // 1.1: rotate (kept in the index, the file never changes); 1.2: delete goes to Trash (30 days), then the Recycle Bin - here the STAND-IN in the
         // temp folder, never Windows' own)
         static void EditTests()
         {
@@ -333,55 +333,202 @@ namespace HallowPhotos.Tests
             a = lib.Index.ByPath(@"2024\07 July\a.jpg");
             Check("a video isn't turned", !Removals.Rotate(lib, new Item { Type = "video", Id = "0000000000000000", P = "x.mp4" }, 90));
             Check("odd values from an index: 0", Removals.NormRot(45) == 0 && Removals.NormRot(-90) == 270 && Removals.NormRot(450) == 90);
-            // ---- delete, then Undo
-            var r = Removals.Remove(lib, a);
-            Check("delete: out of the library and the index at once", r != null && !File.Exists(pa) && lib.Index.ById(a.Id) == null && !File.ReadAllText(Paths.IndexFile).Contains(a.Id));
-            Check("delete: held in the hidden holding folder (not the Recycle Bin yet)", File.Exists(r.Held[0]) && r.Held[0].StartsWith(Path.Combine(root, Removals.HoldName)) && (new DirectoryInfo(Path.Combine(root, Removals.HoldName)).Attributes & FileAttributes.Hidden) != 0 && bin.Recycled.Count == 0);
-            Check("delete: a scan doesn't bring it back (the holding folder is skipped)", lib.Scan() >= 0 && lib.Index.ById(a.Id) == null);
-            Check("undo: back where it was, same bytes, in the index with its turn", Removals.Undo(lib, r) && File.Exists(pa) && Sha(File.ReadAllBytes(pa)) == shaBefore && lib.Index.ById(a.Id) != null && lib.Index.ById(a.Id).Rot == 180);
-            Check("undo: the holding folder is gone", !Directory.Exists(Path.Combine(root, Removals.HoldName)));
-            Check("undo twice / commit after undo: nothing happens", !Removals.Undo(lib, r) && Removals.Commit(lib, r) == 0 && File.Exists(pa));
-            // ---- delete, then the Recycle Bin (the stand-in)
-            r = Removals.Remove(lib, a);
-            Check("commit: to the Recycle Bin from where it was (so Restore puts it back in its month)", Removals.Commit(lib, r) == 1 && bin.Recycled.Count == 1 && bin.Recycled[0] == pa && !File.Exists(pa) && File.Exists(Path.Combine(bin.Dir, "a.jpg")));
-            Check("commit: its thumbnail (our own cache) goes too; holding folder gone", !File.Exists(Thumbs.PathOf(a.Id)) && !Directory.Exists(Path.Combine(root, Removals.HoldName)));
-            Check("commit: the other photo untouched", File.Exists(pb) && lib.Index.ByPath(@"2024\07 July\b.jpg") != null);
-            // ---- undo when something new took the old name: "name (2)"
+            // ---- 1.2: delete -> Trash (30 days), then Restore
+            var now = new DateTime(2026, 11, 28, 12, 0, 0);
+            var r = lib.Trash.Put(new[] { a }, now);
+            Check("trash: out of the library and the index at once", r.Count == 1 && !File.Exists(pa) && lib.Index.ById(a.Id) == null && !File.ReadAllText(Paths.IndexFile).Contains(a.Id));
+            Check("trash: held in the hidden trash folder with its list (not the Recycle Bin)", File.Exists(lib.Trash.HeldPath(r[0])) && lib.Trash.HeldPath(r[0]).StartsWith(Path.Combine(root, Trash.FolderName)) && (new DirectoryInfo(lib.Trash.Dir).Attributes & FileAttributes.Hidden) != 0 && File.Exists(Path.Combine(lib.Trash.Dir, "trash.json")) && bin.Recycled.Count == 0);
+            Check("trash: a scan doesn't bring it back (the trash folder is skipped)", lib.Scan() >= 0 && lib.Index.ById(a.Id) == null);
+            Check("trash: 30 days left, survives a restart", r[0].DaysLeft(now) == 30 && r[0].DaysLeft(now.AddDays(29.5)) == 1 && new Library(root).Trash.Count == 1);
+            Check("trash: the NAS mirror keeps its copy while it's in Trash", lib.Trash.Paths().Contains(@"2024\07 July\a.jpg"));
+            Check("restore: back where it was, same bytes, in the index with its turn", lib.Trash.Restore(r) == 1 && File.Exists(pa) && Sha(File.ReadAllBytes(pa)) == shaBefore && lib.Index.ById(a.Id) != null && lib.Index.ById(a.Id).Rot == 180);
+            Check("restore: the trash folder is gone (nothing in it)", !Directory.Exists(lib.Trash.Dir) && lib.Trash.Count == 0);
+            Check("restore twice / empty after restore: nothing happens", lib.Trash.Restore(r) == 0 && lib.Trash.Empty(r) == 0 && File.Exists(pa));
+            // ---- empty Trash -> the Recycle Bin (the stand-in), from where it was
+            a = lib.Index.ById(a.Id); r = lib.Trash.Put(new[] { a }, now);
+            Check("empty: to the Recycle Bin from where it was (so Windows' Restore puts it back in its month)", lib.Trash.EmptyAll() == 1 && bin.Recycled.Count == 1 && bin.Recycled[0] == pa && !File.Exists(pa) && File.Exists(Path.Combine(bin.Dir, "a.jpg")));
+            Check("empty: its thumbnail (our own cache) goes too; trash folder gone", !File.Exists(Thumbs.PathOf(a.Id)) && !Directory.Exists(lib.Trash.Dir));
+            Check("empty: the other photo untouched", File.Exists(pb) && lib.Index.ByPath(@"2024\07 July\b.jpg") != null);
+            // ---- restore when something new took the old name: "name (2)"
             var b = lib.Index.ByPath(@"2024\07 July\b.jpg"); var shaB = b.Sha;
-            r = Removals.Remove(lib, b);
+            r = lib.Trash.Put(new[] { b }, now);
             Meta.WriteSample(pb, 30, 30, Colors.Green, Colors.Green, new DateTime(2024, 7, 5)); lib.Scan();
-            Removals.Undo(lib, r);
-            Check("undo: never writes over a new file - 'b (2).jpg'", File.Exists(Path.Combine(root, @"2024\07 July\b (2).jpg")) && Sha(File.ReadAllBytes(Path.Combine(root, @"2024\07 July\b (2).jpg"))) == shaB && lib.Index.BySha(shaB).P == @"2024\07 July\b (2).jpg");
-            // ---- the Recycle Bin refuses: the file stays in the library (never deleted for good)
+            lib.Trash.Restore(r);
+            Check("restore: never writes over a new file - 'b (2).jpg'", File.Exists(Path.Combine(root, @"2024\07 July\b (2).jpg")) && Sha(File.ReadAllBytes(Path.Combine(root, @"2024\07 July\b (2).jpg"))) == shaB && lib.Index.BySha(shaB).P == @"2024\07 July\b (2).jpg");
+            // ---- the Recycle Bin refuses: it stays in Trash (never deleted for good)
             bin.Refuse = true; var b2 = lib.Index.BySha(shaB); var pb2 = lib.Index.Full(b2);
-            r = Removals.Remove(lib, b2);
-            Check("refused by the Recycle Bin: back in the library, in the index again", Removals.Commit(lib, r) == 0 && File.Exists(pb2) && lib.Index.BySha(shaB) != null);
-            bin.Refuse = false;
+            r = lib.Trash.Put(new[] { b2 }, now);
+            Check("refused by the Recycle Bin: still in Trash, the file still there", lib.Trash.EmptyAll() == 0 && lib.Trash.Count == 1 && File.Exists(lib.Trash.HeldPath(r[0])) && !File.Exists(pb2));
+            bin.Refuse = false; lib.Trash.Restore(r);
+            Check("...and can still be restored", File.Exists(pb2) && lib.Index.BySha(shaB) != null);
+            // ---- after 30 days: to the Recycle Bin by itself
+            r = lib.Trash.Put(new[] { lib.Index.BySha(shaB) }, now.AddDays(-31));
+            Check("expire: not before 30 days", lib.Trash.Expire(now.AddDays(-2)) == 0 && lib.Trash.Count == 1);
+            Check("expire: after 30 days it goes to the Recycle Bin", lib.Trash.Expire(now) == 1 && lib.Trash.Count == 0 && bin.Recycled.Contains(pb2));
             // ---- no Recycle Bin on the drive: Delete isn't offered
-            bin.NoBin = true; Check("no Recycle Bin on the drive: nothing removed", !Removals.CanDelete(lib) && Removals.Remove(lib, lib.Index.BySha(shaB)) == null && File.Exists(pb2)); bin.NoBin = false;
+            bin.NoBin = true; Check("no Recycle Bin on the drive: nothing goes to Trash", !Removals.CanDelete(lib) && lib.Trash.Put(lib.Index.Snapshot(), now).Count == 0 && File.Exists(pb)); bin.NoBin = false;
             // ---- a Live photo: both halves go (and come back) together
             var ph = Path.Combine(root, @"2021\05 May\IMG_7.HEIC"); var mv = Path.Combine(root, @"2021\05 May\IMG_7.MOV");
             Meta.WriteSample(ph, 40, 30, Colors.Teal, Colors.Gold, new DateTime(2021, 5, 31)); Directory.CreateDirectory(Path.GetDirectoryName(mv)); File.WriteAllBytes(mv, Encoding.ASCII.GetBytes("made-up live video"));
             lib.Scan();
             var lp = lib.Index.ByPath(@"2021\05 May\IMG_7.HEIC"); var lvid = lib.Index.ByPath(@"2021\05 May\IMG_7.MOV"); lp.Pair = lvid.Pair = "IMG_7"; lp.Dev = lvid.Dev = "P";
             Check("Live photo: the pair is found", Removals.WithPair(lib, lp).Count == 2);
-            r = Removals.Remove(lib, lp);
-            Check("Live photo: photo and video leave together", !File.Exists(ph) && !File.Exists(mv) && lib.Index.ById(lvid.Id) == null);
-            Removals.Undo(lib, r);
+            r = lib.Trash.Put(new[] { lp }, now);
+            Check("Live photo: photo and video go to Trash together", r.Count == 2 && !File.Exists(ph) && !File.Exists(mv) && lib.Index.ById(lvid.Id) == null);
+            lib.Trash.Restore(r);
             Check("Live photo: and come back together", File.Exists(ph) && File.Exists(mv) && lib.Index.ById(lp.Id) != null && lib.Index.ById(lvid.Id) != null);
-            // ---- closed before the Recycle Bin: sent at the next start (Engine runs Flush)
+            // ---- a phone sends a photo again while it's in Trash: not added twice
+            var lpSha = lp.Sha; var lpBytes = File.ReadAllBytes(ph);
+            r = lib.Trash.Put(new[] { lp }, now);
+            Stage(lib, lpBytes, ".heic", new Dictionary<string, object> { { "name", "IMG_7.HEIC" }, { "taken", Ms(new DateTime(2021, 5, 31)) }, { "device", "P" } });
+            lib.ProcessIncoming();
+            Check("organise: a copy of something in Trash isn't put back in the library (Restore brings it back)", lib.Index.BySha(lpSha) == null && !File.Exists(ph) && Directory.GetFiles(lib.Incoming).Length == 0);
+            lib.Trash.Restore(r);
+            // ---- 1.1 holds from before the update: sent on at the next start (Engine runs Flush)
+            var hold = Path.Combine(root, Removals.HoldName, "abc123"); Directory.CreateDirectory(hold);
+            File.WriteAllBytes(Path.Combine(hold, "old.jpg"), Jpeg(new DateTime(2020, 1, 2), 3));
+            File.WriteAllText(Path.Combine(hold, "removed.json"), js.Serialize(new List<object> { new Dictionary<string, object> { { "p", @"2020\01 January\old.jpg" }, { "held", "old.jpg" } }, new Dictionary<string, object> { { "p", @"..\..\outside.jpg" }, { "held", "x.jpg" } } }));
             int before = bin.Recycled.Count;
-            r = Removals.Remove(lib, lvid);
-            var lib2 = new Library(root);   // "the next start"
-            Check("held when the app closed: not in the index after a restart", lib2.Index.ById(lvid.Id) == null && lib2.Index.ById(lp.Id) == null);
-            Check("next start: held files go to the Recycle Bin from where they were", Removals.Flush(lib2) == 2 && bin.Recycled.Count == before + 2 && bin.Recycled.Contains(mv) && !Directory.Exists(Path.Combine(root, Removals.HoldName)));
+            Check("1.1 hold at start: to the Recycle Bin from where it was; '..' paths ignored", Removals.Flush(lib) == 1 && bin.Recycled.Count == before + 1 && bin.Recycled.Last() == Path.Combine(root, @"2020\01 January\old.jpg") && !Directory.Exists(Path.Combine(root, Removals.HoldName)));
             Directory.CreateDirectory(Path.Combine(root, Removals.HoldName, "not-ours")); File.WriteAllText(Path.Combine(root, Removals.HoldName, "not-ours", "x.jpg"), "x");
-            Check("flush: a folder without our removed.json is left alone", Removals.Flush(lib2) == 0 && File.Exists(Path.Combine(root, Removals.HoldName, "not-ours", "x.jpg")));
+            Check("flush: a folder without our removed.json is left alone", Removals.Flush(lib) == 0 && File.Exists(Path.Combine(root, Removals.HoldName, "not-ours", "x.jpg")));
+            // ---- a trash.json someone edited: rooted or '..' paths are dropped
+            var tj = Path.Combine(td, "Lib4b"); Directory.CreateDirectory(Path.Combine(tj, Trash.FolderName));
+            File.WriteAllText(Path.Combine(tj, Trash.FolderName, "h.jpg"), "x");
+            File.WriteAllText(Path.Combine(tj, Trash.FolderName, "trash.json"), "{\"version\":1,\"items\":[{\"id\":\"1\",\"p\":\"C:\\\\Windows\\\\x.jpg\",\"sha\":\"s\",\"size\":1,\"t\":\"2024-01-01T00:00:00\",\"held\":\"h.jpg\",\"deleted\":\"2026-11-01T00:00:00\"},{\"id\":\"2\",\"p\":\"..\\\\x.jpg\",\"sha\":\"s\",\"size\":1,\"t\":\"2024-01-01T00:00:00\",\"held\":\"h.jpg\",\"deleted\":\"2026-11-01T00:00:00\"},{\"id\":\"3\",\"p\":\"a\\\\x.jpg\",\"sha\":\"s\",\"size\":1,\"t\":\"2024-01-01T00:00:00\",\"held\":\"..\\\\h.jpg\",\"deleted\":\"2026-11-01T00:00:00\"}]}");
+            Check("trash.json: paths outside the library are refused", new Library(tj).Trash.Count == 0);
             // ---- older index files (1.0, no rot) load with no turn
             var old = Path.Combine(td, "Lib5");
             File.WriteAllText(Paths.IndexFile, "{\"version\":1,\"root\":" + js.Serialize(old) + ",\"updated\":\"2026-11-01T10:00:00\",\"items\":[{\"id\":\"0123456789abcdef\",\"p\":\"2024\\\\07 July\\\\x.jpg\",\"sha\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"size\":10,\"mtime\":1,\"t\":\"2024-07-03T10:00:00\",\"type\":\"image\",\"added\":\"2024-07-03T10:00:00\"}]}");
             var oi = new Library(old).Index.Snapshot();
             Check("a 1.0 library.json (no rot) loads with no turn", oi.Count == 1 && oi[0].Rot == 0);
+        }
+
+        // 1.2: favourites, albums, On this day, the timeline layout (50,000 made-up items), look-alikes, crop, the map
+        static Item Fake(int i, DateTime t) { var sha = i.ToString("x8") + new string('c', 56); return new Item { Id = sha.Substring(0, 16), Sha = sha, P = Library.MonthFolder(t) + "\\f" + i + ".jpg", Taken = t, Added = t, Size = 1000, W = 400, H = 300, Type = "image" }; }
+        static void Photos12Tests()
+        {
+            var root = Path.Combine(td, "Lib12"); var lib = new Library(root);
+            var p1 = Path.Combine(root, @"2025\11 November\x1.jpg"); var p2 = Path.Combine(root, @"2023\11 November\x2.jpg"); var p3 = Path.Combine(root, @"2026\03 March\x3.jpg");
+            Meta.WriteSample(p1, 120, 90, Colors.Orange, Colors.Purple, new DateTime(2025, 11, 28, 9, 0, 0), 50.1, -5.1);
+            Meta.WriteSample(p2, 120, 90, Colors.Teal, Colors.Gold, new DateTime(2023, 11, 28, 14, 0, 0), 35.6, 139.7);
+            Meta.WriteSample(p3, 160, 80, Colors.Red, Colors.Blue, new DateTime(2026, 3, 1, 10, 0, 0));
+            lib.Scan();
+            var i1 = lib.Index.ByPath(@"2025\11 November\x1.jpg"); var i2 = lib.Index.ByPath(@"2023\11 November\x2.jpg"); var i3 = lib.Index.ByPath(@"2026\03 March\x3.jpg");
+            // ---- the heart
+            Check("favourite: on for all", Moments.ToggleFav(lib, new List<Item> { i1, i2 }) && i1.Fav && i2.Fav);
+            Check("favourite: saved in library.json as fav (Remote ignores it), reloads", File.ReadAllText(Paths.IndexFile).Contains("\"fav\":true") && new Library(root).Index.ById(i1.Id).Fav);
+            Check("favourite: mixed -> all on; all on -> all off", Moments.ToggleFav(lib, new List<Item> { i1, i3 }) && i3.Fav && !Moments.ToggleFav(lib, new List<Item> { i1, i3 }) && !i1.Fav && !i3.Fav && i2.Fav);
+            File.SetLastWriteTimeUtc(p2, DateTime.UtcNow.AddMinutes(-3)); lib.Scan();
+            Check("favourite: survives a scan (time changed)", lib.Index.ById(i2.Id).Fav);
+            Check("search 'favourite' finds hearts", MainWindow.Matches(i2, "favourite") && !MainWindow.Matches(i3, "favourite"));
+            Check("ById: one lookup table, kept in step", lib.Index.ById(i3.Id) == i3 && lib.Index.ById("nope") == null);
+            // ---- albums made in the app (albums.json - the photos stay where they are)
+            var st = AlbumStore.Load(); st.All.Clear(); st.Save();
+            var al = st.Create("  Trip\u0007 to  the sea ", new[] { i1.Id, i2.Id }, new DateTime(2026, 11, 1));
+            Check("album: made, name tidied", al.Name == "Trip to the sea" && al.Items.Count == 2 && File.Exists(AlbumStore.FilePath));
+            Check("album: same name again -> 'trip to the sea (2)'", st.Create("trip to the sea", null, DateTime.Now).Name == "trip to the sea (2)");
+            Check("album: empty name refused, long names cut", AlbumStore.CleanName("   ") == null && AlbumStore.CleanName(new string('x', 200)).Length == 80);
+            Check("album: add (no doubles), remove", st.Add(al, new[] { i2.Id, i3.Id }) == 1 && al.Items.Count == 3 && st.Remove(al, new[] { i3.Id }) == 1 && al.Items.Count == 2);
+            st.SetCover(al, i2.Id); Check("album: cover", AlbumStore.CoverOf(al, lib.Index, AlbumStore.ItemsOf(al, lib.Index)).Id == i2.Id);
+            st.SetCover(al, i3.Id); Check("album: a cover must be in the album", al.Cover == i2.Id);
+            Check("album: rename, reloads", st.Rename(al, "Sea") && AlbumStore.Load().All.Any(x => x.Name == "Sea" && x.Items.Count == 2 && x.Cover == i2.Id));
+            Check("album: what's in it, newest first", AlbumStore.ItemsOf(al, lib.Index).Select(x => x.Id).SequenceEqual(new[] { i1.Id, i2.Id }));
+            var nowT = new DateTime(2026, 11, 28, 12, 0, 0);
+            var tr = lib.Trash.Put(new[] { i1 }, nowT);
+            Check("album: a photo in Trash isn't shown, comes back on Restore", AlbumStore.ItemsOf(al, lib.Index).Count == 1 && lib.Trash.Restore(tr) == 1 && AlbumStore.ItemsOf(al, lib.Index).Count == 2);
+            st.Remove(al, new[] { i2.Id }); Check("album: removing the cover clears it", al.Cover == null);
+            var keep = File.Exists(p1) && File.Exists(p2);
+            st.Delete(al); Check("album: delete removes the album only - never a photo", keep && File.Exists(p1) && File.Exists(p2) && AlbumStore.Load().ById(al.Id) == null);
+            File.WriteAllText(AlbumStore.FilePath, "not json{"); Check("album: a broken albums.json loads as none (no crash)", AlbumStore.Load().All.Count == 0);
+            // ---- On this day
+            var mem = Moments.OnThisDay(lib.Index.Snapshot(), new DateTime(2026, 11, 28));
+            Check("on this day: 28 November in 2025 and 2023, most recent first", mem.Count == 2 && mem[0].YearsAgo == 1 && mem[1].YearsAgo == 3 && mem[0].Items[0] == lib.Index.ById(i1.Id), mem.Count.ToString());
+            Check("on this day: nothing on other days, never this year", Moments.OnThisDay(lib.Index.Snapshot(), new DateTime(2026, 11, 27)).Count == 0 && Moments.OnThisDay(lib.Index.Snapshot(), new DateTime(2026, 3, 1)).Count == 0);
+            Check("on this day: words", Moments.Ago(1) == "1 year ago" && Moments.Ago(5) == "5 years ago");
+            // ---- the timeline layout: 50,000 made-up items
+            var many = new List<Item>(); var t = new DateTime(2026, 11, 27, 18, 0, 0); var rnd = new Random(3);
+            for (int i = 0; i < 50000; i++) { t = t.AddMinutes(-rnd.Next(10, 230)); many.Add(Fake(i, t)); }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var rows = new List<GridRow>(); var cols = Layout.Cols(940); var tile = Layout.TileFor(940, cols);
+            var end = Layout.Photos(rows, 0, many, cols, tile, true); sw.Stop();
+            Check("layout: 50,000 items laid out fast (" + sw.ElapsedMilliseconds + " ms)", sw.ElapsedMilliseconds < 1500 && rows.Count > 1000);
+            Check("layout: every item once, in order", rows.Where(r => r.Kind == RowKind.Tiles).SelectMany(r => r.Items).SequenceEqual(many));
+            bool tight = true; for (int k = 1; k < rows.Count; k++) if (Math.Abs(rows[k].Y - (rows[k - 1].Y + rows[k - 1].H)) > 0.001) tight = false;
+            Check("layout: rows stack exactly (each top = the last one's bottom)", tight && Math.Abs(end - (rows.Last().Y + rows.Last().H)) < 0.001);
+            Check("layout: tiles fill the width", cols >= 5 && cols * (tile + Layout.Gap) <= 940 && Layout.Cols(500) == 3);
+            Check("layout: a month heading before each month, a day heading before each day", rows[0].Kind == RowKind.Month && rows[1].Kind == RowKind.Day && rows.Count(r => r.Kind == RowKind.Month) == many.Select(i => i.Taken.Year * 12 + i.Taken.Month).Distinct().Count());
+            var rowsM = new List<GridRow>(); Layout.Photos(rowsM, 0, many, cols, tile, false);
+            Check("layout: by month has no day headings and fewer rows", rowsM.All(r => r.Kind != RowKind.Day) && rowsM.Count < rows.Count);
+            var mid = rows[rows.Count / 2];
+            Check("layout: the row at a height (binary search)", rows[Layout.RowAt(rows, mid.Y + 1)] == mid && Layout.RowAt(rows, -5) == 0 && Layout.RowAt(rows, end + 100) == rows.Count - 1);
+            var mr = Layout.MonthRow(rows, 2020, 6);
+            Check("scrubber: jump to June 2020 lands on its heading", mr >= 0 && rows[mr].Kind == RowKind.Month && rows[mr].Date == new DateTime(2020, 6, 1));
+            var labels = Layout.ScrubLabels(rows, end, 600, 22);
+            Check("scrubber: year labels, newest at the top, never crowded", labels.Count >= 3 && labels[0].Value == "2026" && labels.Zip(labels.Skip(1), (x, y) => y.Key - x.Key).All(d => d >= 22));
+            Check("titles", Layout.MonthTitle(new DateTime(2024, 7, 3)) == "July 2024" && Layout.DayTitle(new DateTime(2024, 7, 3)) == "Wed 3 July" && Layout.Count(1, 0) == "1 photo" && Layout.Count(2, 1) == "2 photos · 1 video");
+            var tl = new Timeline { Make = r => new Border(), FallbackWidth = 940, FallbackHeight = 600 };
+            tl.SetRows(rows, false); tl.Offset = end / 2;
+            Check("timeline: only what's on screen is drawn (" + tl.LiveCount + " of " + rows.Count + " rows)", tl.LiveCount > 0 && tl.LiveCount < 40);
+            tl.End(); Check("timeline: End shows the oldest", tl.Offset > end - 700 && tl.LiveCount > 0 && tl.LiveCount < 40);
+            // ---- look-alikes and exact copies
+            var gray = new System.Windows.Media.Imaging.WriteableBitmap(90, 80, 96, 96, PixelFormats.Bgra32, null);
+            Func<int, int, System.Windows.Media.Imaging.BitmapSource> img = (seed, shift) =>
+            {
+                var px = new byte[90 * 80 * 4]; var rr = new Random(seed);
+                var vals = new int[10]; for (int k = 0; k < 10; k++) vals[k] = rr.Next(256);
+                for (int y = 0; y < 80; y++) for (int x = 0; x < 90; x++) { var v = (byte)Math.Max(0, Math.Min(255, vals[(x / 9) % 10] + shift + y / 8)); int o = (y * 90 + x) * 4; px[o] = px[o + 1] = px[o + 2] = v; px[o + 3] = 255; }
+                return System.Windows.Media.Imaging.BitmapSource.Create(90, 80, 96, 96, PixelFormats.Bgra32, null, px, 90 * 4);
+            };
+            ulong ha = Dupes.DHash(img(1, 0)), hb = Dupes.DHash(img(1, 12)), hc = Dupes.DHash(img(2, 0));
+            Check("dhash: a brighter copy is the same picture, a different picture isn't", Dupes.Distance(ha, hb) <= Dupes.MaxDistance && Dupes.Distance(ha, hc) > Dupes.MaxDistance, Dupes.Distance(ha, hb) + " / " + Dupes.Distance(ha, hc));
+            Check("distance: bits", Dupes.Distance(0, 0) == 0 && Dupes.Distance(0xFF, 0) == 8 && Dupes.Distance(ulong.MaxValue, 0) == 64);
+            var d0 = new DateTime(2026, 5, 1, 10, 0, 0);
+            var f1 = Fake(900001, d0); f1.Ph = ha; f1.HasPh = true; f1.W = 4000; f1.H = 3000; f1.Size = 5000000;
+            var f2 = Fake(900002, d0.AddSeconds(3)); f2.Ph = hb; f2.HasPh = true; f2.W = 2000; f2.H = 1500; f2.Size = 900000;
+            var f3 = Fake(900003, d0.AddSeconds(5)); f3.Ph = hc; f3.HasPh = true;
+            var f4 = Fake(900004, d0.AddHours(30)); f4.Ph = ha; f4.HasPh = true;   // the same picture, but a day later: not grouped
+            var copy = new Item { Id = f3.Id, Sha = f3.Sha, P = @"Old phone\f3.jpg", Taken = f3.Taken, Size = f3.Size, Type = "image" };
+            var groups = Dupes.Find(new List<Item> { f1, f2, f3, f4 }, new List<Item> { copy }, new HashSet<string>());
+            Check("find: an exact copy (same SHA-256) and a near one (look-alike within 2 hours)", groups.Count == 2 && groups.Any(g => g.Exact && g.Items.Count == 2 && g.Items.Contains(copy)) && groups.Any(g => !g.Exact && g.Items.Count == 2 && g.Items.Contains(f1) && g.Items.Contains(f2)), groups.Count.ToString());
+            var near = groups.First(g => !g.Exact);
+            Check("best: the biggest one is suggested", Dupes.Best(near) == f1);
+            Check("not duplicates: remembered, not shown again", Dupes.Find(new List<Item> { f1, f2, f3, f4 }, new List<Item> { copy }, new HashSet<string> { near.Key }).Count == 1);
+            Dupes.SaveNotDupes(new HashSet<string> { near.Key }); Check("not duplicates: saved", Dupes.LoadNotDupes().Contains(near.Key));
+            var fp = Dupes.Fingerprint(lib, lib.Index.ById(i3.Id)); lib.Index.Save();
+            Check("fingerprint: a real file, saved as ph", fp && lib.Index.ById(i3.Id).HasPh && File.ReadAllText(Paths.IndexFile).Contains("\"ph\":"));
+            Check("fingerprint: reloads", new Library(root).Index.ById(i3.Id).Ph == lib.Index.ById(i3.Id).Ph);
+            File.Copy(p3, Path.Combine(root, "copy-of-x3.jpg")); lib.Scan();
+            Check("scan: an exact copy elsewhere isn't indexed twice, it's noted as an extra", lib.Index.Snapshot().Count(x => x.Sha == i3.Sha) == 1 && lib.Extras().Any(x => x.Sha == i3.Sha && x.P == "copy-of-x3.jpg"));
+            // ---- crop: a new photo next to it, the original untouched
+            var o3 = lib.Index.ById(i3.Id); var sha3 = Sha(File.ReadAllBytes(p3)); var st2 = AlbumStore.Load(); var alb = st2.Create("Crops", new[] { o3.Id }, DateTime.Now);
+            Check("crop: pixels from the box (and never under 8)", Edits.CropPixels(new Rect(0.25, 0.5, 0.5, 0.5), 160, 80).Equals(new Int32Rect(40, 40, 80, 40)) && Edits.CropPixels(new Rect(0.99, 0.99, 0.001, 0.001), 160, 80).Width >= 8);
+            var fit = Edits.Fit(1, 160, 80); Check("crop: square fits the photo", Math.Abs(fit.Width * 160 - fit.Height * 80) < 0.5 && fit.Height <= 1 && fit.Width <= 1);
+            Check("crop: names", Edits.CroppedName("a.jpg") == "a (cropped).jpg" && Edits.CroppedName("b.png") == "b (cropped).png" && Edits.CroppedName("c.HEIC") == "c (cropped).jpg");
+            string err; var made = Edits.SaveCrop(lib, st2, o3, new Rect(0, 0, 0.5, 1), out err);
+            Check("crop: saved as a copy next to it", made != null && File.Exists(lib.Index.Full(made)) && made.P == @"2026\03 March\x3 (cropped).jpg", err);
+            Check("crop: the original is untouched (same SHA-256)", Sha(File.ReadAllBytes(p3)) == sha3 && lib.Index.ById(o3.Id) != null);
+            Check("crop: the copy's size, date and albums", made != null && made.W == 80 && made.H == 80 && made.Taken == o3.Taken && alb.Items.Contains(made.Id));
+            var again = Edits.SaveCrop(lib, st2, o3, new Rect(0, 0, 1, 0.5), out err);
+            Check("crop twice: 'x3 (cropped) (2).jpg' - never over the first", again != null && again.P == @"2026\03 March\x3 (cropped) (2).jpg" && File.Exists(lib.Index.Full(made)));
+            o3.Rot = 90; var turned = Edits.SaveCrop(lib, null, o3, new Rect(0, 0, 1, 1), out err); o3.Rot = 0;
+            Check("crop of a turned photo is upright (portrait)", turned != null && turned.H > turned.W && turned.Rot == 0);
+            Check("a video can't be cropped", !Edits.CanCrop(new Item { Type = "video" }) && Edits.SaveCrop(lib, null, new Item { Type = "video", P = "v.mp4" }, new Rect(0, 0, 1, 1), out err) == null);
+            // ---- the map
+            var s0 = MapMath.ToScreen(50, -5, 4, 0, 0, 800, 400); var g0 = MapMath.ToGeo(s0, 4, 0, 0, 800, 400);
+            Check("map: to the screen and back", Math.Abs(g0.X + 5) < 1e-9 && Math.Abs(g0.Y - 50) < 1e-9 && s0.X < 400 && s0.Y < 200);
+            var pins = new List<Item>(); for (int k = 0; k < 10; k++) { var x = Fake(800000 + k, d0); x.Lat = 50.1 + k * 0.001; x.Lon = -5.1; pins.Add(x); }
+            var far = Fake(800100, d0); far.Lat = -33.9; far.Lon = 151.2; pins.Add(far); pins.Add(Fake(800200, d0));   // the last one has no place
+            var cl = MapMath.Group(pins, 800 / 360.0, 0, 0, 800, 400, 56);
+            Check("map: close photos in one pin, far ones apart, no place = no pin", cl.Count == 2 && cl.Last().Items.Count == 10 && cl.First().Items.Count == 1);
+            double sc, cx, cy; MapMath.Fit(pins.Take(10), 800, 400, out sc, out cx, out cy);
+            Check("map: Show all zooms to the photos (capped)", Math.Abs(cy - 50.1045) < 0.01 && sc <= 800 / 360.0 * MapMath.MaxZoom + 1e-9 && sc > 800 / 360.0);
+            MapMath.Fit(new List<Item>(), 800, 400, out sc, out cx, out cy); Check("map: no places: the whole world", Math.Abs(sc - 800 / 360.0) < 1e-9);
+            Check("map: the outline is drawn on this PC (no tiles)", WorldOutline.Land != null && !WorldOutline.Land.IsEmpty() && WorldOutline.Shapes.Length > 10);
+            // ---- status.json counts only
+            var e = new Engine(new PhotosSettings { LibraryDir = root });
+            var m = js.Deserialize<Dictionary<string, object>>(e.StatusJson());
+            Check("status.json: favourites, trash and albums counted (numbers only)", m.ContainsKey("favourites") && m.ContainsKey("trash") && m.ContainsKey("albums") && !e.StatusJson().Contains("Crops"));
         }
     }
 }

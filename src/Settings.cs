@@ -44,8 +44,9 @@ namespace HallowPhotos
         [DataMember] public string LastUpdateCheck = "";
         [DataMember] public string LastCrashShown = "";
         [DataMember] public double WinW = 1000, WinH = 700;
-        [DataMember] public string View = "timeline";      // timeline / albums
-        [OnDeserializing] void D(StreamingContext c) { LibraryDir = ""; Receive = true; MaxMB = 16384; NasDir = ""; NasAuto = true; NasMirrorDeletes = false; TrayOnClose = true; UseHallowAccent = true; Look = "follow"; LastUpdateCheck = ""; LastCrashShown = ""; WinW = 1000; WinH = 700; View = "timeline"; }
+        [DataMember] public string View = "photos";        // photos / favourites / albums / map (1.0 and 1.1 wrote "timeline" = photos)
+        [DataMember] public string Group = "day";          // 1.2: the timeline under day headings ("day") or month headings only ("month")
+        [OnDeserializing] void D(StreamingContext c) { LibraryDir = ""; Receive = true; MaxMB = 16384; NasDir = ""; NasAuto = true; NasMirrorDeletes = false; TrayOnClose = true; UseHallowAccent = true; Look = "follow"; LastUpdateCheck = ""; LastCrashShown = ""; WinW = 1000; WinH = 700; View = "photos"; Group = "day"; }
 
         public string Library { get { return string.IsNullOrWhiteSpace(LibraryDir) ? Paths.DefaultLibrary : LibraryDir; } }
         public string Incoming { get { return Path.Combine(Library, Paths.IncomingName); } }

@@ -14,14 +14,24 @@ HOW TO INSTALL
 
 YOUR PHOTOS
 - They're organised into Pictures\Hallow Photos\<year>\<MM Month>\ by the date they were taken. Folders you make in
-  the library are albums. The same photo is never kept twice, and nothing is ever written over.
+  the library are albums, and you can make albums in the app too. The same photo is never kept twice, and nothing is
+  ever written over.
 - Copy to NAS keeps a second copy on your NAS (copies only - nothing on the NAS is replaced or deleted).
-- Deleting in the viewer always goes to the Recycle Bin, after you confirm.
+- Deleting asks first, then moves things to Trash for 30 days (restore them any time). Emptying Trash moves them on to
+  the Windows Recycle Bin - nothing is ever deleted for good.
 - Uninstalling never touches your library or your NAS copy.
 
 PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
+
+WHAT'S NEW IN 1.2
+- A timeline grouped by day or month with a date bar down the side to jump to any month, fast even with huge libraries.
+- Favourites (the heart, or F), albums you make in the app, and "On this day" from earlier years.
+- A map of where your photos were taken, drawn on this PC from the photos' own GPS (no online map).
+- Duplicates: exact copies and look-alikes side by side - keep one.
+- Crop in the viewer saves a copy next to the photo; the original is never changed.
+- Trash: deleted things wait 30 days; restore them, or empty Trash to the Windows Recycle Bin.
 
 WHAT'S NEW IN 1.1.1
 - Hallow Photos' own dialogs: questions like "Turn on Mirror removals?" or "Update Hallow Photos?" open inside the window in

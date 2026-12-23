@@ -111,6 +111,7 @@ namespace HallowPhotos
             if (mirrorRemovals)
             {
                 var have = new HashSet<string>(items.Select(i => i.P), StringComparer.OrdinalIgnoreCase);
+                have.UnionWith(lib.Trash.Paths());   // 1.2: in Trash for now (restorable) - its NAS copy waits until Trash is emptied
                 var stamp = DateTime.Now.ToString("yyyy-MM-dd");
                 foreach (var rel in copied.Where(p => !have.Contains(p)).ToList())
                 {

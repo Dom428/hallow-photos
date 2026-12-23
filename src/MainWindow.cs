@@ -1,6 +1,6 @@
 ﻿// Hallow Photos - the window: text tabs (Library, Phones, NAS, Settings) in the Hallow modern look, one accent action per page, a slim
-// status line at the bottom ("Backing up 12 of 340 from Pixel 8"), and the tray icon. The library is a virtualised timeline (rows of
-// thumbnails under month headings, built only for what's on screen), albums (the folders you made in the library) and a date search.
+// status line at the bottom ("Backing up 12 of 340 from Pixel 8"), and the tray icon. The library page (timeline, favourites, albums,
+// map, duplicates, trash) is in LibraryPage.cs.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -19,37 +19,22 @@ using WF = System.Windows.Forms;
 
 namespace HallowPhotos
 {
-    public class GridRow { public string Head, Sub; public List<Item> Items; public List<AlbumCard> Albums; public double Tile; public List<Item> All; public int Start; }
-    public class AlbumCard { public string Name; public int Count; public Item Cover; }
-
-    // one row of the virtualised grid (a month heading, a row of thumbnails or a row of album cards) - built when it scrolls into view
-    public class RowView : ContentControl
-    {
-        public RowView() { DataContextChanged += (s, e) => Build(); }
-        void Build()
-        {
-            var r = DataContext as GridRow; var w = MainWindow.Current; if (r == null || w == null) { Content = null; return; }
-            if (r.Head != null)
-            {
-                var sp = new DockPanel { Margin = new Thickness(0, 18, 0, 8) };
-                if (r.Sub != null) { var sub = new TextBlock { Text = r.Sub, Foreground = w.Res("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) }; DockPanel.SetDock(sub, Dock.Right); sp.Children.Add(sub); }
-                sp.Children.Add(new TextBlock { Text = r.Head, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = w.Res("Text") });
-                Content = sp; return;
-            }
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-            if (r.Albums != null) foreach (var a in r.Albums) row.Children.Add(w.AlbumTile(a, r.Tile));
-            else for (int i = 0; i < r.Items.Count; i++) row.Children.Add(w.Tile(r.Items[i], r.Tile, r.All, r.Start + i));
-            Content = row;
-        }
-    }
-
-    public class MainWindow : Window
+    public partial class MainWindow : Window
     {
         public static MainWindow Current;
         readonly Engine E; PhotosSettings S { get { return E.S; } }
         readonly bool startHidden; bool exiting, toldTray;
         WF.NotifyIcon tray;
-        public Brush Res(string k) { return (Brush)FindResource(k); }
+        public Brush Res(string k)
+        {
+            if (k == "AccentFill" || k == "AccentOn")   // 1.2: the accent button's own fill and its text (the theme makes both)
+            {
+                var st = TryFindResource("Accent") as Style; var prop = k == "AccentFill" ? Control.BackgroundProperty : Control.ForegroundProperty;
+                for (var x = st; x != null; x = x.BasedOn) foreach (var sb in x.Setters.OfType<Setter>()) if (sb.Property == prop && sb.Value is Brush) return (Brush)sb.Value;
+                return Brushes.Orange;
+            }
+            return (Brush)FindResource(k);
+        }
         static SolidColorBrush B(string hex) { var h = Look.Pick(hex, Program.LightMap); if (Look.IsLight && (hex == "#6ED28C" || hex == "#F0BE5A")) h = Look.TextAccent(h); return new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)); }
 
         public MainWindow(Engine engine, bool hidden)
@@ -61,7 +46,7 @@ namespace HallowPhotos
             try { Icon = Program.AppIcon(); } catch { }
             Content = Build();
             Look.Track(this);
-            KeyDown += (s, e) => { if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && search != null) { ShowPage("library"); search.Focus(); e.Handled = true; } };
+            KeyDown += (s, e) => { if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control && search != null) { ShowPage("library"); search.Focus(); e.Handled = true; } else LibraryKey(e); };
             if (Snap.On) return;
             var sizeSave = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; sizeSave.Tick += (s, e) => { sizeSave.Stop(); if (WindowState == WindowState.Normal) { S.WinW = Math.Round(ActualWidth); S.WinH = Math.Round(ActualHeight); S.Save(); } };
             SizeChanged += (s, e) => { if (IsVisible) { sizeSave.Stop(); sizeSave.Start(); } };
@@ -172,157 +157,6 @@ namespace HallowPhotos
             return root;
         }
 
-        // ================= Library =================
-        ItemsControl grid; TextBox search; WrapPanel viewPills; TextBlock searchHint, libTitle; Button backToAlbums; string view = "timeline", albumOpen; Border emptyCard; double lastWidth;
-        FrameworkElement BuildLibrary()
-        {
-            view = S.View == "albums" ? "albums" : "timeline";
-            var dp = new DockPanel();
-            var bar = new DockPanel { Margin = new Thickness(20, 12, 20, 4) }; DockPanel.SetDock(bar, Dock.Top);
-            var sg = new Grid { Width = 230, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(sg, Dock.Right);
-            search = new TextBox { Style = (Style)FindResource("Search") };
-            searchHint = new TextBlock { Text = "Search: July 2024, 2023-12-24...", Foreground = Res("Muted"), FontSize = 12.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(30, 0, 8, 0) };
-            var glass = Icons.Make("magnifying-glass", 12, Res("Muted")); glass.HorizontalAlignment = HorizontalAlignment.Left; glass.Margin = new Thickness(10, 0, 0, 0); glass.IsHitTestVisible = false;
-            search.Padding = new Thickness(26, search.Padding.Top, search.Padding.Right, search.Padding.Bottom);
-            sg.Children.Add(search); sg.Children.Add(searchHint); sg.Children.Add(glass);
-            var searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; searchTimer.Tick += (s, e) => { searchTimer.Stop(); FillGrid(); };
-            search.TextChanged += (s, e) => { searchHint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; searchTimer.Stop(); searchTimer.Start(); };
-            search.KeyDown += (s, e) => { if (e.Key == Key.Escape) search.Text = ""; };
-            bar.Children.Add(sg);
-            var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            backToAlbums = Ghost("All albums"); backToAlbums.Visibility = Visibility.Collapsed; backToAlbums.Click += (s, e) => { albumOpen = null; FillGrid(); };
-            left.Children.Add(backToAlbums);
-            viewPills = Pills(new[] { new[] { "timeline", "Timeline" }, new[] { "albums", "Albums" } }, view, k => { view = k; albumOpen = null; S.View = k; S.Save(); FillGrid(); });
-            left.Children.Add(viewPills);
-            libTitle = new TextBlock { Foreground = Res("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-            left.Children.Add(libTitle);
-            bar.Children.Add(left);
-            dp.Children.Add(bar);
-            emptyCard = Card(EmptyLibrary(), 0); emptyCard.Margin = new Thickness(20, 16, 20, 0); emptyCard.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(emptyCard, Dock.Top);
-            dp.Children.Add(emptyCard);
-            grid = new ItemsControl { Margin = new Thickness(20, 0, 6, 0), Focusable = false };
-            grid.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
-            var tpl = new ControlTemplate(typeof(ItemsControl)); var sv = new FrameworkElementFactory(typeof(ScrollViewer));
-            sv.SetValue(ScrollViewer.CanContentScrollProperty, true); sv.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled); sv.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
-            sv.SetValue(ScrollViewer.PaddingProperty, new Thickness(0, 0, 14, 16));
-            sv.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter))); tpl.VisualTree = sv; grid.Template = tpl;
-            VirtualizingPanel.SetIsVirtualizing(grid, true); VirtualizingPanel.SetVirtualizationMode(grid, VirtualizationMode.Recycling); VirtualizingPanel.SetScrollUnit(grid, ScrollUnit.Pixel);
-            grid.ItemTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(RowView)) };
-            grid.SizeChanged += (s, e) => { if (Math.Abs(e.NewSize.Width - lastWidth) > 24) { lastWidth = e.NewSize.Width; FillGrid(); } };
-            dp.Children.Add(grid);
-            return dp;
-        }
-        UIElement EmptyLibrary()
-        {
-            var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = "Your photos will show up here", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
-            sp.Children.Add(Body("Hallow Photos for Android backs up your phone's camera, screenshots and other folders to this PC through Hallow Remote. They're organised into " + S.Library + " by the month they were taken - and photos you put in that folder yourself show up too."));
-            var go = AccentBtn("Set up a phone"); go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0); go.Click += (s, e) => ShowPage("phones");
-            sp.Children.Add(go); return sp;
-        }
-        List<Item> current = new List<Item>();
-        static readonly string[] MonthNames = CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
-        public static string MonthTitle(DateTime t) { return MonthNames[t.Month - 1] + " " + t.Year; }
-        // date words: "2024", "july", "july 2024", "2024-07", "2024-07-03", "24 december"
-        public static bool Matches(Item i, string q)
-        {
-            var hay = (i.Taken.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + " " + i.Taken.Day + " " + MonthNames[i.Taken.Month - 1] + " " + i.Taken.Year + " " + (i.Album ?? "") + " " + i.Name + " " + (i.Type == "video" ? "video" : "photo") + (i.Lat.HasValue ? " place location gps" : "") + " " + (i.Dev ?? "")).ToLowerInvariant();
-            return q.ToLowerInvariant().Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).All(w => hay.Contains(w));
-        }
-        public void FillGrid()
-        {
-            if (grid == null) return;
-            var all = E.Lib.Index.Snapshot().OrderByDescending(i => i.Taken).ToList();
-            var q = search == null ? "" : search.Text.Trim();
-            emptyCard.Visibility = all.Count == 0 && q.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            var width = (grid.ActualWidth > 0 ? grid.ActualWidth : (Snap.On ? snapWidth - 26 : 900)) - 14 - 12;   // the scroll padding and the scroll bar
-            int cols = Math.Max(3, (int)Math.Floor(width / 162)); double tile = Math.Floor(width / cols) - 6;
-            var rows = new List<GridRow>();
-            ((ToggleButton)viewPills.Children[0]).IsChecked = view == "timeline"; ((ToggleButton)viewPills.Children[1]).IsChecked = view == "albums";
-            backToAlbums.Visibility = view == "albums" && albumOpen != null && q.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (q.Length > 0) { current = all.Where(i => Matches(i, q)).ToList(); libTitle.Text = current.Count == 0 ? "Nothing taken then" : current.Count.ToString("N0") + (current.Count == 1 ? " match" : " matches"); AddMonths(rows, current, cols, tile); }
-            else if (view == "albums" && albumOpen == null)
-            {
-                var albums = all.Where(i => i.Album != null).GroupBy(i => i.Album, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
-                    .Select(g => new AlbumCard { Name = g.First().Album, Count = g.Count(), Cover = g.First() }).ToList();
-                libTitle.Text = albums.Count == 0 ? "" : albums.Count + (albums.Count == 1 ? " album" : " albums");
-                current = new List<Item>();
-                if (albums.Count == 0) rows.Add(new GridRow { Head = "No albums yet", Sub = null });
-                var aCols = Math.Max(2, (int)Math.Floor(width / 202)); var aTile = Math.Floor(width / aCols) - 6;
-                for (int i = 0; i < albums.Count; i += aCols) rows.Add(new GridRow { Albums = albums.Skip(i).Take(aCols).ToList(), Tile = aTile });
-                if (albums.Count == 0) rows.Add(new GridRow { Head = null, Items = new List<Item>(), Tile = tile, All = current });
-            }
-            else if (view == "albums")
-            {
-                current = all.Where(i => string.Equals(i.Album, albumOpen, StringComparison.OrdinalIgnoreCase)).ToList();
-                libTitle.Text = albumOpen + " - " + current.Count.ToString("N0");
-                AddMonths(rows, current, cols, tile);
-            }
-            else
-            {
-                current = all; var st = E.Lib.GetStats();
-                libTitle.Text = all.Count == 0 ? "" : st.Photos.ToString("N0") + " photos, " + st.Videos.ToString("N0") + " videos";
-                AddMonths(rows, current, cols, tile);
-            }
-            grid.ItemsSource = rows;
-            if (view == "albums" && albumOpen == null && q.Length == 0 && rows.Count == 2 && rows[0].Head == "No albums yet")
-                rows[0].Sub = "Make a folder in the library (next to the year folders) and put photos in it - each folder is an album.";
-        }
-        void AddMonths(List<GridRow> rows, List<Item> items, int cols, double tile)
-        {
-            foreach (var g in items.GroupBy(i => i.Taken.Year * 100 + i.Taken.Month))
-            {
-                var list = g.ToList(); var first = list[0];
-                var n = list.Count(i => i.Type != "video"); var v = list.Count - n;
-                rows.Add(new GridRow { Head = MonthTitle(first.Taken), Sub = (n > 0 ? n.ToString("N0") + (n == 1 ? " photo" : " photos") : "") + (n > 0 && v > 0 ? " · " : "") + (v > 0 ? v.ToString("N0") + (v == 1 ? " video" : " videos") : "") });
-                var start = items.IndexOf(first);
-                for (int i = 0; i < list.Count; i += cols) rows.Add(new GridRow { Items = list.Skip(i).Take(cols).ToList(), Tile = tile, All = items, Start = start + i });
-            }
-        }
-        // ---- a thumbnail: the saved JPEG (loaded off the UI thread), or a quiet placeholder until Windows makes one
-        readonly Dictionary<string, Image> live = new Dictionary<string, Image>();
-        public FrameworkElement Tile(Item it, double size, List<Item> all, int index)
-        {
-            var g = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Background = Res("Panel") };
-            g.Clip = new RectangleGeometry(new Rect(0, 0, size, size), 6, 6);
-            g.Children.Add(Icons.Make(it.Type == "video" ? "film" : "image", 22, Res("PanelHi")));
-            var img = new Image { Stretch = Stretch.UniformToFill };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            g.Children.Add(img);
-            var src = Thumbs.Cached(it.Id);
-            if (src != null) img.Source = src;
-            else if (Snap.On) img.Source = Thumbs.Load(it.Id);
-            else
-            {
-                live[it.Id] = img; var id = it.Id; var full = E.Lib.Index.Full(it); var video = it.Type == "video"; var rot = it.Rot;
-                ThreadPool.QueueUserWorkItem(_ => { var s = Thumbs.Load(id); if (s != null) Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { Image im; if (live.TryGetValue(id, out im) && im == img) img.Source = s; })); else Thumbs.Want(full, id, video, true, rot); });
-            }
-            if (it.Type == "video" || it.Motion)
-            {
-                var badge = new Border { Background = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x0C, 0x16)), CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 3, 6, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6) };
-                badge.Child = Icons.Make(it.Type == "video" ? "play" : "circle-play", 10, Brushes.White); g.Children.Add(badge);
-            }
-            var hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), Opacity = 0 }; g.Children.Add(hover);
-            g.MouseEnter += (s, e) => hover.Opacity = 1; g.MouseLeave += (s, e) => hover.Opacity = 0;
-            g.ToolTip = MonthTitle(it.Taken).Split(' ')[0] + " " + it.Taken.Day + ", " + it.Taken.Year + "  " + it.Taken.ToString("HH:mm") + "\n" + it.Name;
-            g.MouseLeftButtonUp += (s, e) => OpenViewer(all, index);
-            return g;
-        }
-        void ThumbReady(string id) { Image img; if (!live.TryGetValue(id, out img)) return; var s = Thumbs.Load(id); if (s != null) img.Source = s; }
-        public FrameworkElement AlbumTile(AlbumCard a, double size)
-        {
-            var sp = new StackPanel { Width = size, Margin = new Thickness(0, 0, 6, 10), Cursor = Cursors.Hand };
-            var g = new Grid { Width = size, Height = size * 0.75, Background = Res("Panel") }; g.Clip = new RectangleGeometry(new Rect(0, 0, size, size * 0.75), 8, 8);
-            g.Children.Add(Icons.Make("images", 26, Res("PanelHi")));
-            var img = new Image { Stretch = Stretch.UniformToFill, Source = Thumbs.Cached(a.Cover.Id) ?? Thumbs.Load(a.Cover.Id) }; g.Children.Add(img);
-            sp.Children.Add(g);
-            sp.Children.Add(new TextBlock { Text = a.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 8, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
-            sp.Children.Add(new TextBlock { Text = a.Count.ToString("N0") + (a.Count == 1 ? " item" : " items"), Foreground = Res("Muted"), FontSize = 11.5, Margin = new Thickness(2, 1, 0, 0) });
-            sp.MouseLeftButtonUp += (s, e) => { albumOpen = a.Name; FillGrid(); };
-            return sp;
-        }
-        void OpenViewer(List<Item> all, int index) { if (all == null || all.Count == 0) return; var v = new Viewer(E, all, index) { Owner = this }; v.Show(); }
-
         // ================= Phones =================
         StackPanel phonesPage;
         void FillPhones()
@@ -404,7 +238,7 @@ namespace HallowPhotos
             CheckBox mirror = null;
             mirror = Switch(p, "Mirror removals - when you remove something from the library, move its NAS copy into \"" + Nas.RemovedFolder + "\" on the NAS", S.NasMirrorDeletes, v =>
             {
-                if (v && !Snap.On && !HallowDialog.Confirm(this, "Turn on Mirror removals?", "When you delete a photo or video from the library on this PC, its copy on the NAS is moved into the \"" + Nas.RemovedFolder + "\" folder on the NAS (nothing is deleted there - empty that folder yourself when you're sure).\n\nOnly copies Hallow Photos made itself are ever moved.", "Turn on", "Keep it off", true)) { mirror.IsChecked = false; return; }
+                if (v && !Snap.On && !HallowDialog.Confirm(this, "Turn on Mirror removals?", "When a photo or video leaves the library on this PC (Trash emptied, or removed in File Explorer), its copy on the NAS is moved into the \"" + Nas.RemovedFolder + "\" folder on the NAS (nothing is deleted there - empty that folder yourself when you're sure).\n\nOnly copies Hallow Photos made itself are ever moved.", "Turn on", "Keep it off", true)) { mirror.IsChecked = false; return; }
                 S.NasMirrorDeletes = v; S.Save();
             });
             p.Children.Add(Indented(S.NasMirrorDeletes ? "On: removals are mirrored into \"" + Nas.RemovedFolder + "\" on the NAS (never deleted)." : "Off (safer): the NAS keeps everything it ever got, even after you remove it here.", 11.5));
@@ -558,10 +392,5 @@ namespace HallowPhotos
                 try { Process.Start("explorer.exe", "\"" + Crash.Dir + "\""); } catch { }
         }
 
-        // ---- --snap: the window drawn into PNGs (made-up library), at a size
-        public double snapWidth = 1000;
-        public void PrepareSnap(double width) { snapWidth = width; lastWidth = 0; FillGrid(); }
-        public void SnapSearch(string q) { search.Text = q; FillGrid(); }
-        public void SnapView(string v, string album) { view = v; albumOpen = album; search.Text = ""; FillGrid(); }
     }
 }

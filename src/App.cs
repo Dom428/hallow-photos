@@ -21,14 +21,14 @@ using System.Windows.Media.Imaging;
 [assembly: AssemblyProduct("Hallow Photos")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Private photo and video backup from your phone to your PC")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace HallowPhotos
 {
     public static class Program
     {
-        public const string Version = "1.1.1";
+        public const string Version = "1.2";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -112,7 +112,7 @@ namespace HallowPhotos
     // ---- the background work: organise what arrives, keep the index and thumbnails up to date, copy to the NAS, write status.json
     public class Engine
     {
-        public PhotosSettings S; public Library Lib;
+        public PhotosSettings S; public Library Lib; public AlbumStore Albums = AlbumStore.Load();
         public volatile bool Scanning; public volatile string Activity = "";
         public NasResult NasLast; public volatile bool NasRunning; DateTime nasNext = DateTime.MinValue; int nasFails; bool nasDirty = true;
         public Progress Now;   // a phone backing up (seen in the last 90 s), or null
@@ -162,6 +162,7 @@ namespace HallowPhotos
         {
             var lastStatus = DateTime.MinValue; string lastJson = null;
             try { Removals.Flush(Lib); } catch { }   // 1.1: deletes the app closed on before sending them on go to the Recycle Bin now
+            var trashCheck = DateTime.MinValue;
             while (true)
             {
                 try
@@ -174,6 +175,7 @@ namespace HallowPhotos
                         Scanning = false; Activity = ""; Fire();
                         foreach (var it in Lib.Index.Snapshot()) Thumbs.Want(Lib.Index.Full(it), it.Id, it.Type == "video", false, it.Rot);
                     }
+                    if ((DateTime.UtcNow - trashCheck).TotalHours >= 1) { trashCheck = DateTime.UtcNow; if (Lib.Trash.Expire(DateTime.Now) > 0) { nasDirty = true; Fire(); } }   // 1.2: 30 days in Trash -> the Recycle Bin
                     var before = Lib.Index.Snapshot().Select(i => i.Id).ToList();
                     var n2 = Lib.ProcessIncoming();
                     if (n2 > 0)
@@ -230,7 +232,7 @@ namespace HallowPhotos
         {
             var st = Lib.GetStats(); var p = Now; var nas = NasLast;
             return Family.Json(new Dictionary<string, object> { { "app", "Photos" }, { "version", Program.Version }, { "updated", Family.Time(DateTime.Now) }, { "running", true },
-                { "photos", st.Photos }, { "videos", st.Videos }, { "bytes", st.Bytes }, { "albums", st.Albums }, { "phones", st.Phones.Count }, { "waiting", st.Waiting },
+                { "photos", st.Photos }, { "videos", st.Videos }, { "bytes", st.Bytes }, { "albums", st.Albums + Albums.All.Count }, { "favourites", st.Favourites }, { "trash", st.Trash }, { "phones", st.Phones.Count }, { "waiting", st.Waiting },
                 { "lastBackup", st.LastBackup == null ? null : Family.Time(st.LastBackup.Value) }, { "receiving", S.Receive }, { "scanning", Scanning },
                 { "backingUp", p == null ? null : new Dictionary<string, object> { { "done", p.Done }, { "total", p.Total } } },
                 { "nas", new Dictionary<string, object> { { "on", !string.IsNullOrWhiteSpace(S.NasDir) }, { "state", string.IsNullOrWhiteSpace(S.NasDir) ? "off" : nas == null ? "waiting" : nas.State }, { "pending", string.IsNullOrWhiteSpace(S.NasDir) ? 0 : Nas.PendingCount(Lib, S.NasDir) }, { "lastCopy", nas == null ? null : Family.Time(nas.When) } } },

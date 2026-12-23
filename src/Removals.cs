@@ -3,7 +3,9 @@
 // never re-encoded or rewritten, so turning is always lossless and the photo's SHA-256 stays the one the phone has - duplicates, the
 // phone's "Free up space" and Copy to NAS keep matching it. The thumbnail is made again turned, so the grid shows it the new way, and so
 // does the phone (Hallow Remote serves Hallow Photos' own thumbnails).
-// Delete: only after you confirm. The photo (and a Live photo's video with it) leaves the library at once into a hidden holding folder on
+// 1.2: deletes go to Trash (Trash.cs) for 30 days, then to the Recycle Bin from where each file was. What stays here from 1.1: the
+// Recycle Bin itself (Windows' own, or the tests' stand-in), Live photo pairs, and Flush for anything 1.1 still held when it closed.
+// 1.1 delete (kept for Flush): only after you confirm. The photo (and a Live photo's video with it) leaves the library at once into a hidden holding folder on
 // the same drive (<library>\.hallow-removed\<token>\, with removed.json naming where each file was), so Undo can put it back exactly.
 // A few seconds later - or when the viewer closes - each file is moved back to where it was and sent to Windows' Recycle Bin from there,
 // so the Recycle Bin's Restore puts it back in its month. Anything still held when Hallow Photos closed early goes to the Recycle Bin the
@@ -70,13 +72,6 @@ namespace HallowPhotos
         }
     }
 
-    // one delete, while it can still be undone
-    public class Removal
-    {
-        public string Dir; public List<Item> Items = new List<Item>(); public List<string> Held = new List<string>();
-        public bool Finished;
-    }
-
     public static class Removals
     {
         public const string HoldName = ".hallow-removed";
@@ -112,68 +107,6 @@ namespace HallowPhotos
         static readonly JavaScriptSerializer js = new JavaScriptSerializer();
         static string HoldRoot(Library lib) { return Path.Combine(lib.Root, HoldName); }
 
-        // ---- delete (after the confirm): out of the library and the index at once, into the holding folder until Commit or Undo
-        public static Removal Remove(Library lib, Item it)
-        {
-            if (it == null || !CanDelete(lib)) return null;
-            var r = new Removal { Items = WithPair(lib, it) };
-            var root = HoldRoot(lib); Directory.CreateDirectory(root);
-            try { var di = new DirectoryInfo(root); di.Attributes |= FileAttributes.Hidden; } catch { }
-            r.Dir = Path.Combine(root, DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6));
-            Directory.CreateDirectory(r.Dir);
-            for (int k = 0; k < r.Items.Count; k++) r.Held.Add(Path.Combine(r.Dir, k + "-" + r.Items[k].Name));
-            // where each file was - written first, so a file is never held without it
-            File.WriteAllText(Path.Combine(r.Dir, "removed.json"), js.Serialize(r.Items.Select((x, k) => (object)new Dictionary<string, object> { { "p", x.P }, { "held", Path.GetFileName(r.Held[k]) } }).ToList()));
-            for (int k = 0; k < r.Items.Count; k++)
-            {
-                var src = lib.Index.Full(r.Items[k]);
-                try { if (File.Exists(src)) File.Move(src, r.Held[k]); } catch { }
-                lib.Index.Remove(r.Items[k]);
-            }
-            lib.Index.Save(); if (lib.Changed != null) lib.Changed();
-            return r;
-        }
-
-        // ---- Undo: each file back where it was (or "name (2).jpg" if something new took its place), back in the index as it was
-        public static bool Undo(Library lib, Removal r)
-        {
-            if (r == null || r.Finished) return false;
-            r.Finished = true; bool any = false;
-            for (int k = 0; k < r.Items.Count; k++)
-            {
-                var it = r.Items[k]; var held = r.Held[k];
-                try
-                {
-                    if (File.Exists(held))
-                    {
-                        var dest = lib.Index.Full(it); var dir = Path.GetDirectoryName(dest); Directory.CreateDirectory(dir);
-                        if (File.Exists(dest) || Directory.Exists(dest)) { dest = Library.Unique(dir, it.Name); it.P = lib.Rel(dest); it.Album = Library.AlbumOf(it.P); }
-                        File.Move(held, dest);
-                    }
-                    else if (!File.Exists(lib.Index.Full(it))) continue;
-                    if (lib.Index.BySha(it.Sha) == null && lib.Index.ByPath(it.P) == null) lib.Index.Add(it);
-                    any = true;
-                }
-                catch { }
-            }
-            Tidy(r.Dir);
-            lib.Index.Save(); if (lib.Changed != null) lib.Changed();
-            return any;
-        }
-
-        // ---- Commit: each held file back to where it was, then into the Recycle Bin from there. If the Recycle Bin refuses, the file stays
-        // in the library (the next look through the library adds it back) - never deleted for good. Returns how many went to the Recycle Bin.
-        public static int Commit(Library lib, Removal r)
-        {
-            if (r == null || r.Finished) return 0;
-            r.Finished = true;
-            var places = new List<KeyValuePair<string, string>>();
-            for (int k = 0; k < r.Items.Count; k++) places.Add(new KeyValuePair<string, string>(r.Held[k], lib.Index.Full(r.Items[k])));
-            var n = Send(lib, places);
-            foreach (var it in r.Items) if (lib.Index.ById(it.Id) == null) Thumbs.Drop(it.Id);   // our own small picture of it
-            Tidy(r.Dir);
-            return n;
-        }
         static int Send(Library lib, List<KeyValuePair<string, string>> places)
         {
             int n = 0; bool back = false;

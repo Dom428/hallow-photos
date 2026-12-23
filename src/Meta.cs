@@ -76,6 +76,15 @@ namespace HallowPhotos
                 dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(120, 20, 16, 28)), null, g);
             }
             var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32); bmp.Render(dv);
+            var md = Exif(taken, lat, lon);
+            var enc = new JpegBitmapEncoder { QualityLevel = 85 };
+            enc.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(bmp, PixelFormats.Bgr24, null, 0), null, md, null));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            using (var f = File.Create(path)) enc.Save(f);
+        }
+        // JPEG metadata with a date taken and a place (the made-up samples, and 1.2's cropped copies)
+        public static BitmapMetadata Exif(DateTime? taken, double? lat, double? lon)
+        {
             var md = new BitmapMetadata("jpg");
             if (taken != null) md.SetQuery("/app1/ifd/exif/{ushort=36867}", taken.Value.ToString("yyyy:MM:dd HH:mm:ss", CultureInfo.InvariantCulture));
             if (lat != null && lon != null)
@@ -85,10 +94,7 @@ namespace HallowPhotos
                 md.SetQuery("/app1/ifd/gps/{ushort=3}", lon < 0 ? "W" : "E");
                 md.SetQuery("/app1/ifd/gps/{ushort=4}", Dms(Math.Abs(lon.Value)));
             }
-            var enc = new JpegBitmapEncoder { QualityLevel = 85 };
-            enc.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(bmp, PixelFormats.Bgr24, null, 0), null, md, null));
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            using (var f = File.Create(path)) enc.Save(f);
+            return md;
         }
         static ulong[] Dms(double v) { var d = Math.Floor(v); var mn = Math.Floor((v - d) * 60); var s = (v - d - mn / 60) * 3600; return new[] { Rat(d, 1), Rat(mn, 1), Rat(s, 10000) }; }
     }
