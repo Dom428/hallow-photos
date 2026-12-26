@@ -20,9 +20,18 @@ namespace HallowPhotos
         public DateTime Created;
     }
 
+    // 1.4: the phone can change albums too (PhoneEdits.cs, on the family pipe's own threads) while the window is drawing them. So every change
+    // happens under one lock and puts a NEW list in place (All, and an album's Items) - whoever is going through the old one just finishes it.
+
     public class AlbumStore
     {
-        public readonly List<Album> All = new List<Album>();
+        volatile List<Album> all = new List<Album>();
+        public List<Album> All { get { return all; } }
+        public readonly object Gate = new object();
+        // 1.4: albums made from the phone by request id (newest last, the last 200) - so asking again after a lost answer, even after a
+        // restart, gives the same album and never a second one ("made" in albums.json; an older Hallow Photos ignores it)
+        public readonly List<KeyValuePair<string, string>> Made = new List<KeyValuePair<string, string>>();
+        public const int MaxMade = 200;
         public static string FilePath { get { return Path.Combine(Paths.Dir, "albums.json"); } }
         static readonly JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
         static string T(DateTime t) { return t.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture); }
@@ -41,21 +50,27 @@ namespace HallowPhotos
                     if (d.ContainsKey("items")) foreach (var o in (System.Collections.ArrayList)d["items"]) { var id = o as string; if (id != null && !a.Items.Contains(id)) a.Items.Add(id); }
                     if (a.Id != null && a.Name != null && s.ById(a.Id) == null) s.All.Add(a);
                 }
+                var made = m.ContainsKey("made") ? m["made"] as System.Collections.ArrayList : null;
+                if (made != null) foreach (var o in made) { var d = o as Dictionary<string, object>; if (d != null && d.ContainsKey("req") && d["req"] is string && d.ContainsKey("id") && d["id"] is string) s.Made.Add(new KeyValuePair<string, string>((string)d["req"], (string)d["id"])); }
             }
             catch { }
             return s;
         }
-        public void Save()
+        // false: it couldn't be written (1.4: a change from the phone is then taken back and refused, not lost later)
+        public bool Save()
         {
-            if (PhotosSettings.Frozen && !Paths.TestMode) return;
-            try
+            if (PhotosSettings.Frozen && !Paths.TestMode) return true;
+            lock (Gate) try
             {
                 var list = All.Select(a => (object)new Dictionary<string, object> { { "id", a.Id }, { "name", a.Name }, { "cover", a.Cover }, { "created", T(a.Created) }, { "items", a.Items.ToList() } }).ToList();
                 Directory.CreateDirectory(Paths.Dir); var f = FilePath;
-                File.WriteAllText(f + ".tmp", js.Serialize(new Dictionary<string, object> { { "version", 1 }, { "albums", list } }), new UTF8Encoding(false));
+                var o = new Dictionary<string, object> { { "version", 1 }, { "albums", list } };
+                if (Made.Count > 0) o["made"] = Made.Select(k => (object)new Dictionary<string, object> { { "req", k.Key }, { "id", k.Value } }).ToList();
+                File.WriteAllText(f + ".tmp", js.Serialize(o), new UTF8Encoding(false));
                 if (File.Exists(f)) File.Replace(f + ".tmp", f, null); else File.Move(f + ".tmp", f);
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
         public Album ById(string id) { return All.FirstOrDefault(a => a.Id == id); }
@@ -77,20 +92,54 @@ namespace HallowPhotos
         }
         public Album Create(string name, IEnumerable<string> ids, DateTime now)
         {
-            var a = new Album { Id = Guid.NewGuid().ToString("N").Substring(0, 12), Name = UniqueName(name), Created = now };
-            if (ids != null) foreach (var id in ids) if (id != null && !a.Items.Contains(id)) a.Items.Add(id);
-            All.Add(a); Save(); return a;
+            lock (Gate)
+            {
+                var a = new Album { Id = Guid.NewGuid().ToString("N").Substring(0, 12), Name = UniqueName(name), Created = now };
+                a.Items = Union(a.Items, ids);
+                all = new List<Album>(all) { a }; Save(); return a;
+            }
         }
-        public bool Rename(Album a, string name) { var c = CleanName(name); if (a == null || c == null) return false; a.Name = UniqueName(c, a); Save(); return true; }
-        public void Delete(Album a) { if (a != null && All.Remove(a)) Save(); }   // the album only - never a photo
-        public int Add(Album a, IEnumerable<string> ids) { if (a == null) return 0; int n = 0; foreach (var id in ids) if (id != null && !a.Items.Contains(id)) { a.Items.Add(id); n++; } if (n > 0) Save(); return n; }
+        // the list with these at the end (no doubles) - always a new list
+        static List<string> Union(List<string> have, IEnumerable<string> ids)
+        {
+            var list = new List<string>(have); var set = new HashSet<string>(have);
+            if (ids != null) foreach (var id in ids) if (id != null && set.Add(id)) list.Add(id);
+            return list;
+        }
+        public bool Rename(Album a, string name) { var c = CleanName(name); if (a == null || c == null) return false; lock (Gate) { a.Name = UniqueName(c, a); Save(); } return true; }
+        public void Delete(Album a) { lock (Gate) if (a != null && all.Contains(a)) { all = all.Where(x => x != a).ToList(); Save(); } }   // the album only - never a photo
+        public int Add(Album a, IEnumerable<string> ids) { if (a == null) return 0; lock (Gate) { if (!all.Contains(a)) return 0; var was = a.Items.Count; a.Items = Union(a.Items, ids); var n = a.Items.Count - was; if (n > 0) Save(); return n; } }   // (1.4: 0 also when it was deleted from the phone meanwhile)
         public int Remove(Album a, IEnumerable<string> ids)
         {
-            if (a == null) return 0; var set = new HashSet<string>(ids); int n = a.Items.RemoveAll(set.Contains);
-            if (a.Cover != null && set.Contains(a.Cover)) a.Cover = null;
-            if (n > 0) Save(); return n;
+            if (a == null) return 0; var set = new HashSet<string>(ids);
+            lock (Gate)
+            {
+                var left = a.Items.Where(x => !set.Contains(x)).ToList(); int n = a.Items.Count - left.Count; a.Items = left;
+                if (a.Cover != null && set.Contains(a.Cover)) a.Cover = null;
+                if (n > 0) Save(); return n;
+            }
         }
-        public void SetCover(Album a, string id) { if (a == null || id == null || !a.Items.Contains(id)) return; a.Cover = id; Save(); }
+        public void SetCover(Album a, string id) { if (a == null || id == null || !a.Items.Contains(id)) return; lock (Gate) { a.Cover = id; Save(); } }
+        // 1.4: a change that is only kept when it could be saved (the phone is told the truth); otherwise everything is as it was
+        public bool Change(Action act)
+        {
+            lock (Gate)
+            {
+                var was = all; var each = was.Select(a => Tuple.Create(a, a.Name, a.Cover, a.Items)).ToList(); var made = Made.ToList();
+                act();
+                if (Save()) return true;
+                all = was; foreach (var t in each) { t.Item1.Name = t.Item2; t.Item1.Cover = t.Item3; t.Item1.Items = t.Item4; }
+                Made.Clear(); Made.AddRange(made); return false;
+            }
+        }
+        public void Put(List<Album> list) { all = list; }   // (inside Change)
+        // (inside Change) an album with exactly this name; its request id remembered
+        public Album MakeFor(string req, string name, IEnumerable<string> ids, DateTime now)
+        {
+            var a = new Album { Id = Guid.NewGuid().ToString("N").Substring(0, 12), Name = name, Created = now }; a.Items = Union(a.Items, ids);
+            all = new List<Album>(all) { a }; Made.Add(new KeyValuePair<string, string>(req, a.Id)); while (Made.Count > MaxMade) Made.RemoveAt(0);
+            return a;
+        }
         // the album's items that are in the library now (newest first); ones in Trash or gone show again if they come back
         public static List<Item> ItemsOf(Album a, Index idx)
         {

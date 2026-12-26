@@ -25,6 +25,13 @@ PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
 
+WHAT'S NEW IN 1.4
+- Albums and Trash from your phone: with Hallow Remote 1.47, Hallow Photos for Android 1.8 can make albums, add photos to
+  them and take them out, rename and delete an album (its photos stay), see what's in Trash here, restore from it, and
+  move photos to Trash after asking. Nothing can be deleted for good from the phone.
+- Two phones can change the same album without losing each other's photos.
+- Switches, tabs and option buttons work for screen readers and other accessibility tools.
+
 WHAT'S NEW IN 1.3
 - Heart photos from your phone: with Hallow Remote 1.43, Hallow Photos for Android 1.7 can add a photo to Favourites or
   take it out (the heart in its viewer, or press and hold a photo). It's the same heart as here, saved at once.

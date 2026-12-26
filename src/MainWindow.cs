@@ -61,6 +61,7 @@ namespace HallowPhotos
             E.Changed += () => { if (Interlocked.Exchange(ref pending, 1) == 0) Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { pending = 0; Refresh(); })); };
             Thumbs.Made = id => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => ThumbReady(id)));
             E.Hearts += () => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(HeartsChanged));   // 1.3: a heart from the phone
+            E.PhoneEdited += () => Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(PhoneChanged));   // 1.4: albums or Trash from the phone
             Look.WatchSystem(Dispatcher, () => { if (Look.Normalize(S.Look) == Look.Follow) ApplyLook(); });
             if (!startHidden) Show();
             new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, (s, e) => Refresh(), Dispatcher).Start();
@@ -93,7 +94,7 @@ namespace HallowPhotos
         StackPanel PagePanel() { return new StackPanel { Margin = new Thickness(24, 8, 24, 24), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left }; }
         CheckBox Switch(StackPanel into, string text, bool on, Action<bool> set)
         {
-            var c = new CheckBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 6) };
+            var c = new SwitchBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 6) };
             c.Click += (s, e) => set(c.IsChecked == true); into.Children.Add(c); return c;
         }
         FrameworkElement TwoLines(string a, string b, string icon)
@@ -110,7 +111,7 @@ namespace HallowPhotos
             var wp = new WrapPanel { Margin = new Thickness(-2, 2, 0, 0) };
             foreach (var o in options)
             {
-                var key = o[0]; var c = new ToggleButton { Content = o[1], Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 4), IsChecked = key == current };
+                var key = o[0]; var c = new SwitchToggle { Content = o[1], Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 4), IsChecked = key == current };
                 c.Click += (s, e) => { foreach (ToggleButton x in wp.Children) x.IsChecked = x == c; pick(key); };
                 wp.Children.Add(c);
             }
@@ -136,7 +137,7 @@ namespace HallowPhotos
             headStats.HorizontalAlignment = HorizontalAlignment.Right; headStats.Margin = new Thickness(16, 0, 0, 0); head.Children.Add(headStats);
             top.Children.Add(head);
             var tabRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
-            foreach (var p in Pages) { var key = p[0]; var t = new ToggleButton { Content = p[1], Style = (Style)FindResource("Tab") }; t.Click += (s, e) => ShowPage(key); tabs[key] = t; tabRow.Children.Add(t); }
+            foreach (var p in Pages) { var key = p[0]; var t = new SwitchToggle { Content = p[1], Style = (Style)FindResource("Tab") }; t.Click += (s, e) => ShowPage(key); tabs[key] = t; tabRow.Children.Add(t); }
             top.Children.Add(new Border { Child = tabRow, BorderBrush = Res("Line"), BorderThickness = new Thickness(0, 0, 0, 1) });
             root.Children.Add(top);
             // the slim status line: what's happening now (backing up, organising, copying to the NAS), and the NAS on the right

@@ -20,6 +20,10 @@ namespace HallowPhotos
         public Item It;            // the item as it was (its path inside the library, date, turn, heart...)
         public string Held;        // the file's name inside the trash folder
         public DateTime Deleted;
+        // 1.4: what the phone names it by (never the file's name): made from the held name, which is unique - the photo's own id isn't (two
+        // exact copies of one photo can both be in Trash, or one here and one in the library)
+        string tid; public string Tid { get { return tid ?? (tid = TidOf(Held)); } }
+        public static string TidOf(string held) { using (var h = System.Security.Cryptography.SHA256.Create()) return BitConverter.ToString(h.ComputeHash(Encoding.UTF8.GetBytes(held ?? ""))).Replace("-", "").Substring(0, 16).ToLowerInvariant(); }
         public int DaysLeft(DateTime now) { return Math.Max(0, Trash.Days - (int)Math.Floor((now - Deleted).TotalDays)); }
     }
 
@@ -30,6 +34,9 @@ namespace HallowPhotos
         readonly Library lib;
         readonly List<TrashEntry> entries = new List<TrashEntry>();
         readonly object gate = new object();
+        // 1.4: one move in or out at a time, and one write of trash.json at a time (the window, the engine and now the phone's requests can
+        // all want one) - so the list on disk is always the newest one
+        readonly object moving = new object(), saving = new object();
         public Trash(Library l) { lib = l; Load(); }
         public string Dir { get { return Path.Combine(lib.Root, FolderName); } }
         string ListFile { get { return Path.Combine(Dir, "trash.json"); } }
@@ -72,6 +79,10 @@ namespace HallowPhotos
         void Save()
         {
             if (PhotosSettings.Frozen && !HallowPhotos.Paths.TestMode && !Snap.On) return;
+            lock (saving) SaveNow();
+        }
+        void SaveNow()
+        {
             List<object> list;
             lock (gate) list = entries.Select(e =>
             {
@@ -96,7 +107,8 @@ namespace HallowPhotos
         void Tidy() { try { if (Directory.Exists(Dir) && Directory.GetFileSystemEntries(Dir).Length == 0) Directory.Delete(Dir); } catch { } }   // only our own empty folder
 
         // ---- delete: into Trash (each item with its Live photo half). Returns what went in.
-        public List<TrashEntry> Put(IEnumerable<Item> items, DateTime now)
+        public List<TrashEntry> Put(IEnumerable<Item> items, DateTime now) { lock (moving) return PutNow(items, now); }
+        List<TrashEntry> PutNow(IEnumerable<Item> items, DateTime now)
         {
             var done = new List<TrashEntry>();
             if (!Removals.CanDelete(lib)) return done;
@@ -126,7 +138,7 @@ namespace HallowPhotos
         public int Restore(IEnumerable<TrashEntry> list)
         {
             int n = 0;
-            foreach (var e in list.ToList())
+            foreach (var e in list.ToList()) lock (moving)
             {
                 lock (gate) if (!entries.Contains(e)) continue;
                 try
@@ -151,7 +163,7 @@ namespace HallowPhotos
         public int Empty(IEnumerable<TrashEntry> list)
         {
             int n = 0;
-            foreach (var e in list.ToList())
+            foreach (var e in list.ToList()) lock (moving)
             {
                 lock (gate) if (!entries.Contains(e)) continue;
                 var held = HeldPath(e); var was = lib.Index.Full(e.It);

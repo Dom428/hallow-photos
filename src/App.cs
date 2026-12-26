@@ -21,14 +21,14 @@ using System.Windows.Media.Imaging;
 [assembly: AssemblyProduct("Hallow Photos")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Private photo and video backup from your phone to your PC")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace HallowPhotos
 {
     public static class Program
     {
-        public const string Version = "1.3";
+        public const string Version = "1.4";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -252,9 +252,12 @@ namespace HallowPhotos
         public void WriteStatus(string json) { if (!Snap.On) Family.WriteStatus(json); }
         public Action ShowWindow;
         public event Action Hearts;   // 1.3: a heart changed from outside the window (the pipe) - the open page and viewer draw it again
+        public event Action PhoneEdited;   // 1.4: albums or Trash changed from the phone
+        readonly PhoneEdits phone = new PhoneEdits();
         public string Command(string line)
         {
-            if (line == "ping") return "ok " + Family.Json(new Dictionary<string, object> { { "app", "Photos" }, { "version", Program.Version }, { "look", Look.IsLight ? "light" : "dark" }, { "fav", 1 } });   // 1.3: "fav" - it takes "fav <id> on|off"
+            if (PhoneEdits.Takes(line)) { bool changed; var r = phone.Command(Lib, Albums, line, DateTime.Now, out changed); if (changed) { Edited(); var h = PhoneEdited; if (h != null) try { h(); } catch { } } return r; }
+            if (line == "ping") return "ok " + Family.Json(new Dictionary<string, object> { { "app", "Photos" }, { "version", Program.Version }, { "look", Look.IsLight ? "light" : "dark" }, { "fav", 1 }, { "edit", 1 } });   // 1.3: "fav" - it takes "fav <id> on|off"; 1.4: "edit" - albums and Trash (PhoneEdits.cs)
             if (line == "status") return "ok " + StatusJson();
             if (line == "show") { if (ShowWindow != null) ShowWindow(); return "ok"; }
             if (line == "scan") { Rescan(); return "ok"; }

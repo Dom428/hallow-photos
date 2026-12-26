@@ -67,6 +67,10 @@ namespace HallowPhotos
         public void Save()
         {
             if (PhotosSettings.Frozen && !Paths.TestMode) return;
+            lock (saveLock) SaveNow();   // 1.4: the list is taken inside the lock, so a slower save never writes an older list over a newer one
+        }
+        void SaveNow()
+        {
             List<Item> list; lock (Lock) list = Items.OrderByDescending(i => i.Taken).ToList();
             var items = list.Select(i =>
             {
@@ -79,14 +83,13 @@ namespace HallowPhotos
                 return (object)d;
             }).ToList();
             var json = js.Serialize(new Dictionary<string, object> { { "version", 1 }, { "root", Root }, { "updated", T(DateTime.Now) }, { "items", items } });
-            lock (saveLock)
-                try
-                {
-                    Directory.CreateDirectory(Paths.Dir); var f = Paths.IndexFile;
-                    File.WriteAllText(f + ".tmp", json, new UTF8Encoding(false));
-                    if (File.Exists(f)) File.Replace(f + ".tmp", f, null); else File.Move(f + ".tmp", f);
-                }
-                catch { }
+            try
+            {
+                Directory.CreateDirectory(Paths.Dir); var f = Paths.IndexFile;
+                File.WriteAllText(f + ".tmp", json, new UTF8Encoding(false));
+                if (File.Exists(f)) File.Replace(f + ".tmp", f, null); else File.Move(f + ".tmp", f);
+            }
+            catch { }
         }
         static readonly object saveLock = new object();
     }

@@ -48,7 +48,7 @@ namespace HallowPhotos.Tests
             try
             {
                 Check("test mode: everything inside the temp folder", Paths.Dir.StartsWith(td) && Paths.DefaultLibrary.StartsWith(td) && Accent.FilePath.StartsWith(td));
-                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); Photos12Tests(); DialogTests(); Photos13Tests();
+                SettingsTests(); NameTests(); MetaTests(); OrganiserTests(); ScanTests(); NasTests(); StatusTests(); EditTests(); Photos12Tests(); DialogTests(); Photos13Tests(); Photos14Tests();
             }
             catch (Exception e) { fail++; Console.WriteLine("FAIL crashed: " + e); }
             finally { try { Directory.Delete(td, true); } catch { } }

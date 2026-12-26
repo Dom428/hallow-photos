@@ -13,7 +13,7 @@ namespace HallowPhotos.Tests
     {
         static void Photos13Tests()
         {
-            Check("version 1.3", Program.Version == "1.3");
+            Check("version 1.4", Program.Version == "1.4");
             var root = Path.Combine(td, "Lib13");
             var pa = Path.Combine(root, @"2026\12 December\h1.jpg"); var pb = Path.Combine(root, @"2026\12 December\h2.jpg"); var pc = Path.Combine(root, @"2026\11 November\h3.jpg");
             Meta.WriteSample(pa, 120, 90, Colors.Orange, Colors.Purple, new DateTime(2026, 12, 3, 9, 0, 0));
@@ -42,7 +42,7 @@ namespace HallowPhotos.Tests
             Check("fav: back from Trash, it can be hearted", e.Command("fav " + c.Id + " on").StartsWith("ok ") && e.Lib.Index.ById(c.Id).Fav);
             Check("fav: nothing else in library.json changed", new Library(root).Index.Snapshot().Count == 3 && File.Exists(pa) && File.Exists(pb) && File.Exists(pc));
             var ping = e.Command("ping");
-            Check("ping says it takes fav (Remote checks this before offering the heart on the phone)", ping.Contains("\"fav\":1") && ping.Contains("\"version\":\"1.3\""), ping);
+            Check("ping says it takes fav (Remote checks this before offering the heart on the phone)", ping.Contains("\"fav\":1") && ping.Contains("\"version\":\"1.4\""), ping);
 
             // ---- through the real (test) pipe, as Hallow Remote sends it
             Check("the pipe in tests is the .test one", Family.PipeName("Photos").EndsWith(".test"));

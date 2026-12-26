@@ -313,7 +313,7 @@ namespace HallowPhotos
             var list = new List<Tuple<string, Action>> { Tuple.Create("New album...", (Action)(() => NewAlbum(items))) };
             var recent = E.Albums.All.OrderByDescending(a => a.Created).Take(12).ToList();
             if (recent.Count > 0) list.Add(Tuple.Create("-", (Action)null));
-            foreach (var a in recent) { var al = a; list.Add(Tuple.Create(a.Name, (Action)(() => { E.Albums.Add(al, items.Select(i => i.Id)); selected.Clear(); FillGrid(true); Toast("Added to " + al.Name, null); E.Edited(); }))); }
+            foreach (var a in recent) { var al = a; list.Add(Tuple.Create(a.Name, (Action)(() => { E.Albums.Add(al, items.Select(i => i.Id)); selected.Clear(); FillGrid(true); Toast(E.Albums.ById(al.Id) == null ? "That album was just deleted from your phone" : "Added to " + al.Name, null); E.Edited(); }))); }
             Menu(anchor, list);
         }
 
@@ -713,6 +713,13 @@ namespace HallowPhotos
         {
             if (timeline != null && page == "library") { if (view == "favourites") FillGrid(true); else timeline.Rebuild(); if (Selecting) UpdateSelBar(); }
             foreach (Window w in OwnedWindows) { var v = w as Viewer; if (v != null) v.RefreshHeart(); }
+        }
+        // 1.4: an album or Trash changed from the phone - the page as it is now (an album deleted there closes here), and photos that went to
+        // Trash leave an open viewer
+        void PhoneChanged()
+        {
+            if (timeline != null && page == "library") FillGrid(true);
+            foreach (Window w in OwnedWindows) { var v = w as Viewer; if (v != null) v.DropTrashed(); }
         }
         void OpenViewer(List<Item> all, int index) { if (all == null || all.Count == 0) return; var v = new Viewer(E, all, index) { Owner = this }; v.Show(); }
 

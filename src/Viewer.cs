@@ -108,7 +108,7 @@ namespace HallowPhotos
             aspects = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
             foreach (var a in new[] { new[] { "0", "Free" }, new[] { "1", "Square" }, new[] { "1.3333", "4:3" }, new[] { "1.7778", "16:9" } })
             {
-                var k = double.Parse(a[0], CultureInfo.InvariantCulture); var b = new ToggleButton { Content = a[1], Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), IsChecked = k == 0 };
+                var k = double.Parse(a[0], CultureInfo.InvariantCulture); var b = new SwitchToggle { Content = a[1], Style = (Style)FindResource("Pill"), Margin = new Thickness(0, 0, 4, 0), IsChecked = k == 0 };
                 b.Click += (s, e) => { foreach (ToggleButton x in aspects.Children) x.IsChecked = x == b; SetAspect(k); };
                 aspects.Children.Add(b);
             }
@@ -147,6 +147,16 @@ namespace HallowPhotos
         void HeartLook(Item it) { favBtn.Content = "Favourite"; favBtn.ToolTip = it.Fav ? "Unfavourite (F)" : "Favourite (F)"; favBtn.Foreground = it.Fav ? AccentFill : Res("Text"); }
         // 1.3: a heart set from the phone (the family pipe) while this photo is open - only the button changes, a playing video goes on
         public void RefreshHeart() { if (items.Count > 0) HeartLook(items[index]); }
+        // 1.4: photos moved to Trash from the phone while they're open here: they leave this viewer as if you'd deleted them (not in the
+        // middle of a crop - that one goes when the crop is done or cancelled and you move on)
+        public void DropTrashed()
+        {
+            if (items.Count == 0 || cropping) return;
+            var trashed = new HashSet<string>(Lib.Trash.List().Select(e => e.It.Id)); var cur = items[index];
+            if (items.RemoveAll(i => trashed.Contains(i.Id) && Lib.Index.ById(i.Id) == null) == 0) return;
+            var at = items.IndexOf(cur); if (at >= 0) { index = at; return; }
+            HideConfirm(); index = Math.Max(0, Math.Min(index, items.Count - 1)); ShowItem();
+        }
         public void ShowItem()
         {
             StopMedia(); stage.Children.Clear(); shown = null;
