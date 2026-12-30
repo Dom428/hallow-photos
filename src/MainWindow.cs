@@ -1,4 +1,4 @@
-﻿// Hallow Photos - the window: text tabs (Library, Phones, NAS, Settings) in the Hallow modern look, one accent action per page, a slim
+﻿// Hallow Photos - the window: a slim bar of page icons on the left (Library, Phones, Copy to NAS; Settings at its bottom - Rail.cs), one accent action per page, a slim
 // status line at the bottom ("Backing up 12 of 340 from Pixel 8"), and the tray icon. The library page (timeline, favourites, albums,
 // map, duplicates, trash) is in LibraryPage.cs.
 using System;
@@ -70,8 +70,8 @@ namespace HallowPhotos
         }
         public const double MinW = 560, MinH = 460;
 
-        // ---- the frame: title, tabs, page, status line
-        static readonly string[][] Pages = { new[] { "library", "LIBRARY" }, new[] { "phones", "PHONES" }, new[] { "nas", "COPY TO NAS" }, new[] { "settings", "SETTINGS" } };
+        // ---- the frame: the bar of pages (1.5: icons on the left), page, status line
+        static readonly string[][] Pages = { new[] { "library", "Library", "images" }, new[] { "phones", "Phones", "mobile-screen" }, new[] { "nas", "Copy to NAS", "server" }, new[] { "settings", "Settings", "gear" } };
         readonly Dictionary<string, ToggleButton> tabs = new Dictionary<string, ToggleButton>();
         readonly Dictionary<string, FrameworkElement> pages = new Dictionary<string, FrameworkElement>();
         ContentControl pageHost; TextBlock statusText, statusRight, headStats; Border statusBar; ProgressBar statusBarProgress; Button updateBtn;
@@ -83,15 +83,16 @@ namespace HallowPhotos
             pageHost.Content = pages[name];
             if (name == "phones") FillPhones(); if (name == "nas") FillNas(); if (name == "settings") FillStorage();
         }
+        TextBlock PageTitle(string text) { return new TextBlock { Text = text, FontSize = 22, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) }; }   // 1.5
         TextBlock Head(string text, double top = 22) { return new TextBlock { Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Res("Muted"), Margin = new Thickness(0, top, 0, 8) }; }
         TextBlock Muted(string text, double size = 11.5) { return new TextBlock { Text = text, Foreground = Res("Muted"), FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) }; }
         TextBlock Indented(string text, double size = 11.5) { var t = Muted(text, size); t.Margin = new Thickness(52, -2, 0, 6); return t; }   // under a switch, lined up with its words
         TextBlock Body(string text) { return new TextBlock { Text = text, Foreground = Res("Soft"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new Thickness(0, 0, 0, 4) }; }
-        Border Card(UIElement child, double top = 0) { return new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(16), Margin = new Thickness(0, top, 0, 0), Child = child }; }
+        Border Card(UIElement child, double top = 0) { return new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(16), Margin = new Thickness(0, top, 0, 0), Child = child }; }
         Button Ghost(string text) { return new Button { Content = text, Style = (Style)FindResource("Ghost") }; }
         Button AccentBtn(string text) { return new Button { Content = text, Style = (Style)FindResource("Accent") }; }
         FrameworkElement Scroll(StackPanel p) { return new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled }; }
-        StackPanel PagePanel() { return new StackPanel { Margin = new Thickness(24, 8, 24, 24), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left }; }
+        StackPanel PagePanel() { return new StackPanel { Margin = new Thickness(24, 12, 24, 24), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left }; }
         CheckBox Switch(StackPanel into, string text, bool on, Action<bool> set)
         {
             var c = new SwitchBox { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, IsChecked = on, Style = (Style)FindResource("Switch"), Margin = new Thickness(0, 6, 0, 6) };
@@ -100,7 +101,7 @@ namespace HallowPhotos
         FrameworkElement TwoLines(string a, string b, string icon)
         {
             var dp = new DockPanel();
-            if (icon != null) { var lead = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(9), Background = Res("PanelHi"), Margin = new Thickness(0, 0, 12, 0), Child = Icons.Make(icon, 15, Res("Soft")) }; DockPanel.SetDock(lead, Dock.Left); dp.Children.Add(lead); }
+            if (icon != null) { var lead = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(12), Background = Res("PanelHi"), Margin = new Thickness(0, 0, 12, 0), Child = Icons.Make(icon, 15, Res("Soft")) }; DockPanel.SetDock(lead, Dock.Left); dp.Children.Add(lead); }
             var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             sp.Children.Add(new TextBlock { Text = a, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
             if (b != null) sp.Children.Add(new TextBlock { Text = b, Foreground = Res("Muted"), FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
@@ -122,31 +123,26 @@ namespace HallowPhotos
         {
             tabs.Clear(); pages.Clear();
             var root = new DockPanel();
-            var top = new StackPanel(); DockPanel.SetDock(top, Dock.Top);
-            var head = new DockPanel { Margin = new Thickness(20, 14, 16, 2) };
-            updateBtn = new Button { Style = (Style)FindResource("Accent"), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            var rail = new Rail(Program.AppIcon(), "Hallow Photos " + Program.Version); DockPanel.SetDock(rail, Dock.Left); root.Children.Add(rail);
+            foreach (var p in Pages)
+            {
+                var key = p[0]; var t = new RailButton(p[1], p[2], null) { Tag = key }; t.Click += (s, e) => ShowPage(key); tabs[key] = t;
+                (key == "settings" ? rail.End : rail.Pages).Children.Add(t);
+            }
+            // only there when an update is out: takes no room otherwise
+            updateBtn = new Button { Style = (Style)FindResource("Accent"), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(24, 12, 20, 0) };
             updateBtn.Click += (s, e) => InstallUpdate();
-            DockPanel.SetDock(updateBtn, Dock.Right); head.Children.Add(updateBtn);
-            headStats = new TextBlock { Foreground = Res("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            DockPanel.SetDock(headStats, Dock.Right);
-            var title = new StackPanel { Orientation = Orientation.Horizontal };
-            try { title.Children.Add(new Image { Source = Program.AppIcon(), Width = 24, Height = 24, Margin = new Thickness(0, 0, 10, 0) }); } catch { }
-            title.Children.Add(new TextBlock { Text = "HALLOW", FontSize = 17, FontWeight = FontWeights.Bold, Foreground = B(Program.AccentText), VerticalAlignment = VerticalAlignment.Center });
-            title.Children.Add(new TextBlock { Text = " PHOTOS", FontSize = 17, VerticalAlignment = VerticalAlignment.Center });
-            DockPanel.SetDock(title, Dock.Left); head.Children.Add(title);
-            headStats.HorizontalAlignment = HorizontalAlignment.Right; headStats.Margin = new Thickness(16, 0, 0, 0); head.Children.Add(headStats);
-            top.Children.Add(head);
-            var tabRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 10, 0) };
-            foreach (var p in Pages) { var key = p[0]; var t = new SwitchToggle { Content = p[1], Style = (Style)FindResource("Tab") }; t.Click += (s, e) => ShowPage(key); tabs[key] = t; tabRow.Children.Add(t); }
-            top.Children.Add(new Border { Child = tabRow, BorderBrush = Res("Line"), BorderThickness = new Thickness(0, 0, 0, 1) });
-            root.Children.Add(top);
-            // the slim status line: what's happening now (backing up, organising, copying to the NAS), and the NAS on the right
-            statusBar = new Border { Background = Res("Panel"), Padding = new Thickness(20, 6, 16, 6) }; DockPanel.SetDock(statusBar, Dock.Bottom);
+            DockPanel.SetDock(updateBtn, Dock.Top); root.Children.Add(updateBtn);
+            // the slim status line: what's happening now (backing up, organising, copying to the NAS), and the library's size and the NAS on the right
+            statusBar = new Border { Background = Res("Bg"), Padding = new Thickness(24, 6, 20, 8) }; DockPanel.SetDock(statusBar, Dock.Bottom);
             var sb = new DockPanel();
             statusRight = new TextBlock { Foreground = Res("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(statusRight, Dock.Right); sb.Children.Add(statusRight);
+            headStats = new TextBlock { Foreground = Res("Muted"), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) }; DockPanel.SetDock(headStats, Dock.Right); sb.Children.Add(headStats);
             statusBarProgress = new ProgressBar { Width = 90, Height = 4, Minimum = 0, Maximum = 1, Margin = new Thickness(0, 0, 10, 0), Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Program.AccentHex)), Background = Res("PanelHi"), BorderThickness = new Thickness(0), Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             DockPanel.SetDock(statusBarProgress, Dock.Left); sb.Children.Add(statusBarProgress);
             statusText = new TextBlock { FontSize = 11.5, Foreground = Res("Soft"), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }; sb.Children.Add(statusText);
+            // a narrow window: what is happening now comes first, the library's size is in the tooltip (and in Settings > Storage)
+            statusBar.SizeChanged += (s, e) => { headStats.Visibility = e.NewSize.Width < 640 ? Visibility.Collapsed : Visibility.Visible; };
             statusBar.Child = sb; root.Children.Add(statusBar);
             pageHost = new ContentControl(); root.Children.Add(pageHost);
 
@@ -166,7 +162,8 @@ namespace HallowPhotos
             var p = phonesPage; p.Children.Clear();
             var st = E.Lib.GetStats(); var now = E.Now;
             var headRow = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-            p.Children.Add(Head("Phones that back up here", 14));
+            p.Children.Add(PageTitle("Phones"));
+            p.Children.Add(Head("Phones that back up here", 18));
             if (now != null)
             {
                 var c = new StackPanel();
@@ -208,7 +205,7 @@ namespace HallowPhotos
         void FillNas()
         {
             var p = nasPage; p.Children.Clear();
-            p.Children.Add(Head("Copy to NAS", 14));
+            var title = PageTitle("Copy to NAS"); title.Margin = new Thickness(0, 6, 0, 16); p.Children.Add(title);
             var c = new StackPanel();
             c.Children.Add(new TextBlock { Text = "A second copy of your library, on your NAS or another drive", FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
             c.Children.Add(Muted("Copies only - each file is checked after it's copied, and nothing already on the NAS is replaced or deleted. When the NAS is off, it tries again later.", 12));
@@ -252,7 +249,8 @@ namespace HallowPhotos
         StackPanel BuildSettings()
         {
             var p = PagePanel();
-            p.Children.Add(Head("Library", 14));
+            p.Children.Add(PageTitle("Settings"));
+            p.Children.Add(Head("Library", 18));
             var lc = new StackPanel();
             var lrow = new DockPanel();
             var change = Ghost("Change..."); DockPanel.SetDock(change, Dock.Right); var open = Ghost("Open folder"); DockPanel.SetDock(open, Dock.Right);
@@ -316,7 +314,7 @@ namespace HallowPhotos
         public void Refresh()
         {
             var st = E.Lib.GetStats(); var now = E.Now;
-            headStats.Text = st.Photos + st.Videos == 0 ? "" : (st.Photos + st.Videos).ToString("N0") + " items  ·  " + Size(st.Bytes);
+            headStats.Text = st.Photos + st.Videos == 0 ? "" : (st.Photos + st.Videos).ToString("N0") + " items  ·  " + Size(st.Bytes); statusBar.ToolTip = headStats.Text == "" ? null : headStats.Text;
             string text; double frac = -1;
             if (now != null) { text = "Backing up " + (now.Done + 1).ToString("N0") + " of " + now.Total.ToString("N0") + " from " + now.Device; frac = (double)now.Done / now.Total; }
             else if (!string.IsNullOrEmpty(E.Activity)) text = E.Activity;

@@ -134,7 +134,7 @@ namespace HallowPhotos
         public MapView(Func<string, Brush> res, Brush accent, Func<string, string, Action, Button> button)
         {
             this.res = res; this.accent = accent;
-            Children.Add(new Border { Background = res("Panel"), CornerRadius = new CornerRadius(10), Child = canvas, ClipToBounds = true });
+            Children.Add(new Border { Background = res("Panel"), CornerRadius = new CornerRadius(16), Child = canvas, ClipToBounds = true });
             landPath.Data = WorldOutline.Land; landPath.Fill = res(Look.IsLight ? "Line" : "PanelHi");   // light: a touch darker so the land shows on the pale panel
             gridPath.Data = WorldOutline.Grid; gridPath.Stroke = res("Line"); gridPath.Opacity = 0.6;
             canvas.Children.Add(gridPath); canvas.Children.Add(landPath); canvas.Children.Add(pins);
@@ -142,7 +142,7 @@ namespace HallowPhotos
             var tools = new StackPanel { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10) };
             var plus = button("+", "Zoom in (+)", () => ZoomBy(2, null)); var minus = button("-", "Zoom out (-)", () => ZoomBy(0.5, null)); var all = button("Show all", "Show all your places (0)", () => FitAll());
             plus.MinWidth = minus.MinWidth = 34; minus.Content = "\u2212";
-            foreach (var b in new[] { plus, minus, all }) { b.Margin = new Thickness(0, 0, 0, 4); b.HorizontalAlignment = HorizontalAlignment.Right; tools.Children.Add(new Border { Background = res("Bg"), CornerRadius = new CornerRadius(8), Child = b, Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Right }); }
+            foreach (var b in new[] { plus, minus, all }) { b.Margin = new Thickness(0, 0, 0, 4); b.HorizontalAlignment = HorizontalAlignment.Right; tools.Children.Add(new Border { Background = res("Bg"), CornerRadius = new CornerRadius(12), Child = b, Margin = new Thickness(0, 0, 0, 6), HorizontalAlignment = HorizontalAlignment.Right }); }
             Children.Add(tools);
             canvas.SizeChanged += (s, e) => { if (!fitted) FitAll(); else Draw(); };
             canvas.MouseWheel += (s, e) => { ZoomBy(e.Delta > 0 ? 1.5 : 1 / 1.5, e.GetPosition(canvas)); e.Handled = true; };
@@ -183,7 +183,7 @@ namespace HallowPhotos
         void Clamp() { cx = Math.Max(-180, Math.Min(180, cx)); var half = VH / 2 / scale; cy = Math.Max(-90 + Math.Min(90, half), Math.Min(90 - Math.Min(90, half), cy)); }
         public void Draw()
         {
-            double vw = VW, vh = VH;
+            double vw = VW, vh = VH; canvas.Clip = new RectangleGeometry(new Rect(0, 0, vw, vh), 16, 16);   // 1.5: the land stays inside the round corners
             var m = new MatrixTransform(scale, 0, 0, scale, vw / 2 - cx * scale, vh / 2 + cy * scale);
             landPath.RenderTransform = m; gridPath.RenderTransform = m; gridPath.StrokeThickness = 1 / scale;
             pins.Children.Clear();
@@ -197,11 +197,11 @@ namespace HallowPhotos
             var ring = new Ellipse { Fill = res("Bg"), Stroke = res("Text"), StrokeThickness = 2 };
             g.Children.Add(ring);
             if (src != null) g.Children.Add(new Ellipse { Margin = new Thickness(3), Fill = new ImageBrush(src) { Stretch = Stretch.UniformToFill } });
-            else g.Children.Add(new Ellipse { Margin = new Thickness(3), Fill = accent });
+            else g.Children.Add(new Ellipse { Margin = new Thickness(3), Fill = res("PanelHi") });
             if (c.Items.Count > 1)
             {
-                var badge = new Border { Background = accent, CornerRadius = new CornerRadius(9), MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -10, 0) };
-                badge.Child = new TextBlock { Text = c.Items.Count >= 10000 ? (c.Items.Count / 1000) + "k" : c.Items.Count.ToString("N0"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = res("AccentOn"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var badge = new Border { Background = accent, CornerRadius = new CornerRadius(12), MinWidth = 18, Height = 18, Padding = new Thickness(5, 0, 5, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -6, -10, 0) };
+                badge.Child = new TextBlock { Text = c.Items.Count >= 10000 ? (c.Items.Count / 1000) + "k" : c.Items.Count.ToString("N0"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = res("Bg"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 g.Children.Add(badge);
             }
             Canvas.SetLeft(g, c.X - 23); Canvas.SetTop(g, c.Y - 23);

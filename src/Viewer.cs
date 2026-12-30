@@ -117,7 +117,7 @@ namespace HallowPhotos
             cl.Children.Add(aspects); cropTop.Children.Add(cl);
             dp.Children.Add(cropTop);
             var host = new Grid { Margin = new Thickness(12, 0, 12, 12) };
-            host.Children.Add(new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(10), Child = stage, ClipToBounds = true });
+            host.Children.Add(new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(20), Child = stage, ClipToBounds = true });
             prev = Arrow("chevron-left", HorizontalAlignment.Left); prev.MouseLeftButtonUp += (s, e) => Go(-1);
             next = Arrow("chevron-right", HorizontalAlignment.Right); next.MouseLeftButtonUp += (s, e) => Go(1);
             host.Children.Add(prev); host.Children.Add(next);
@@ -125,7 +125,7 @@ namespace HallowPhotos
             undoText = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 12, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             undoBtn = Ghost("Undo", "Put it back (Ctrl+Z)"); undoBtn.Margin = new Thickness(0); undoBtn.Click += (s, e) => UndoDelete();
             var ub = new DockPanel(); DockPanel.SetDock(undoBtn, Dock.Right); ub.Children.Add(undoBtn); ub.Children.Add(undoText);
-            undoBar = new Border { Background = Res("PanelHi"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 4, 4, 4), Child = ub, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 16), MaxWidth = 460, Visibility = Visibility.Collapsed };
+            undoBar = new Border { Background = Res("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 4, 4), Child = ub, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 16), MaxWidth = 460, Visibility = Visibility.Collapsed };
             host.Children.Add(undoBar);
             dp.Children.Add(host);
             overlay = new Grid { Visibility = Visibility.Collapsed };
@@ -136,7 +136,7 @@ namespace HallowPhotos
         Border prev, next; Button undoBtn;
         Border Arrow(string icon, HorizontalAlignment side)
         {
-            var b = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = new SolidColorBrush(Color.FromArgb(0x80, 0x10, 0x0C, 0x16)), HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14), Cursor = Cursors.Hand };
+            var b = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = new SolidColorBrush(Color.FromArgb(0x80, 0x10, 0x12, 0x16)), HorizontalAlignment = side, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14), Cursor = Cursors.Hand };
             b.Child = Icons.Make(icon, 16, Brushes.White); b.Opacity = 0.75; b.MouseEnter += (s, e) => b.Opacity = 1; b.MouseLeave += (s, e) => b.Opacity = 0.75;
             return b;
         }
@@ -188,7 +188,7 @@ namespace HallowPhotos
             var img = new Image { Source = src, Stretch = Stretch.Uniform, Margin = new Thickness(8) }; RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             shown = img;
             stage.Children.Add(img);
-            if (it.Type == "video") stage.Children.Add(new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(32), Background = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x0C, 0x16)), Child = Icons.Make("play", 22, Brushes.White) });
+            if (it.Type == "video") stage.Children.Add(new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(32), Background = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x12, 0x16)), Child = Icons.Make("play", 22, Brushes.White) });
         }
         UIElement Message(string text) { return new TextBlock { Text = text, Foreground = Res("Muted"), TextWrapping = TextWrapping.Wrap, MaxWidth = 380, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }; }
 
@@ -227,7 +227,7 @@ namespace HallowPhotos
         void AskAlbumName(Item it)
         {
             while (overlay.Children.Count > 1) overlay.Children.RemoveAt(1);
-            var card = new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 20, 22, 18), MaxWidth = 420, Margin = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var card = new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 20, 22, 18), MaxWidth = 420, Margin = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = "New album", FontSize = 16, FontWeight = FontWeights.SemiBold });
             sp.Children.Add(new TextBlock { Text = "With this photo in it.", Foreground = Res("Muted"), Margin = new Thickness(0, 6, 0, 0) });
@@ -306,7 +306,7 @@ namespace HallowPhotos
             if (cropLayer == null) return;
             cropLayer.Children.Clear();
             double w = CW, h = CH; var r = new Rect(crop.X * w, crop.Y * h, crop.Width * w, crop.Height * h);
-            var dim = new SolidColorBrush(Color.FromArgb(0x99, 0x08, 0x06, 0x0C));
+            var dim = new SolidColorBrush(Color.FromArgb(0x99, 0x08, 0x09, 0x0C));
             var dimmed = new Canvas { Width = w, Height = h, ClipToBounds = true, IsHitTestVisible = false }; cropLayer.Children.Add(dimmed);   // the photo outside the box, never past the photo
             Action<double, double, double, double> shade = (x, y, ww, hh) => { if (ww <= 0 || hh <= 0) return; var b = new Rectangle { Width = ww, Height = hh, Fill = dim }; Canvas.SetLeft(b, x); Canvas.SetTop(b, y); dimmed.Children.Add(b); };
             shade(0, 0, w, r.Top); shade(0, r.Bottom, w, h - r.Bottom); shade(0, r.Top, r.Left, r.Height); shade(r.Right, r.Top, w - r.Right, r.Height);
@@ -321,7 +321,7 @@ namespace HallowPhotos
                 var k = new Rectangle { Width = 14, Height = 14, Fill = Brushes.White, RadiusX = 3, RadiusY = 3 }; Canvas.SetLeft(k, c.X - 7); Canvas.SetTop(k, c.Y - 7); cropLayer.Children.Add(k);
             }
             var px = Edits.CropPixels(crop, PicW, PicH);
-            var lbl = new Border { Background = dim, CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 3, 8, 4), Child = new TextBlock { Text = px.Width + " x " + px.Height, Foreground = Brushes.White, FontSize = 11 } };
+            var lbl = new Border { Background = dim, CornerRadius = new CornerRadius(9), Padding = new Thickness(8, 3, 8, 4), Child = new TextBlock { Text = px.Width + " x " + px.Height, Foreground = Brushes.White, FontSize = 11 } };
             Canvas.SetLeft(lbl, r.X + 8); Canvas.SetTop(lbl, r.Y + 8); cropLayer.Children.Add(lbl);
         }
         double PW { get { return Math.Max(1, PicW); } }   // the photo's own shape (as shown), for keeping a crop square / 4:3 / 16:9
@@ -350,7 +350,7 @@ namespace HallowPhotos
         void ShowConfirm(string head, string body, string okLabel, Action ok)
         {
             while (overlay.Children.Count > 1) overlay.Children.RemoveAt(1);
-            var card = new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 20, 22, 18), MaxWidth = 420, Margin = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var card = new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 20, 22, 18), MaxWidth = 420, Margin = new Thickness(24), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = head, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             sp.Children.Add(new TextBlock { Text = body, Foreground = Res("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 18), LineHeight = 18 });

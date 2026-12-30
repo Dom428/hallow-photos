@@ -35,7 +35,7 @@ namespace HallowPhotos
         {
             view = S.View == "timeline" || !Views.Contains(S.View) ? "photos" : S.View == "duplicates" || S.View == "trash" ? "photos" : S.View;
             var dp = new DockPanel(); toast = null;
-            bar = new DockPanel { Margin = new Thickness(20, 12, 20, 4) }; DockPanel.SetDock(bar, Dock.Top);
+            bar = new DockPanel { Margin = new Thickness(24, 14, 20, 4) }; DockPanel.SetDock(bar, Dock.Top);
             moreBtn = new Button { Content = "More", Style = (Style)FindResource("Ghost"), Tag = "icon", ToolTip = "Duplicates, Trash, group by day or month", Padding = new Thickness(9, 7, 9, 7), Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             moreBtn.Click += (s, e) => ShowMore();
             DockPanel.SetDock(moreBtn, Dock.Right); bar.Children.Add(moreBtn);
@@ -43,7 +43,6 @@ namespace HallowPhotos
             search = new TextBox { Style = (Style)FindResource("Search") };
             searchHint = new TextBlock { Text = "Search: July 2024, 2023-12-24...", Foreground = Res("Muted"), FontSize = 12.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(30, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             var glass = Icons.Make("magnifying-glass", 12, Res("Muted")); glass.HorizontalAlignment = HorizontalAlignment.Left; glass.Margin = new Thickness(10, 0, 0, 0); glass.IsHitTestVisible = false;
-            search.Padding = new Thickness(26, search.Padding.Top, search.Padding.Right, search.Padding.Bottom);
             searchBox.Children.Add(search); searchBox.Children.Add(searchHint); searchBox.Children.Add(glass);
             var searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; searchTimer.Tick += (s, e) => { searchTimer.Stop(); FillGrid(false); };
             search.TextChanged += (s, e) => { searchHint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; searchTimer.Stop(); searchTimer.Start(); };
@@ -55,16 +54,16 @@ namespace HallowPhotos
             var left = new Grid(); left.Children.Add(viewPills); left.Children.Add(selBar);
             bar.Children.Add(left);
             dp.Children.Add(bar);
-            subBar = new DockPanel { Margin = new Thickness(20, 4, 20, 2), MinHeight = 34 }; DockPanel.SetDock(subBar, Dock.Top);
+            subBar = new DockPanel { Margin = new Thickness(24, 4, 20, 2), MinHeight = 34 }; DockPanel.SetDock(subBar, Dock.Top);
             dp.Children.Add(subBar);
-            emptyCard = Card(EmptyLibrary(), 0); emptyCard.Margin = new Thickness(20, 12, 20, 0); emptyCard.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(emptyCard, Dock.Top);
+            emptyCard = Card(EmptyLibrary(), 0); emptyCard.Margin = new Thickness(24, 12, 20, 0); emptyCard.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(emptyCard, Dock.Top);
             dp.Children.Add(emptyCard);
             var host = new Grid();
-            timeline = new Timeline { Margin = new Thickness(20, 0, 4, 0), Make = MakeRow, Res = Res, Accent = Res("AccentFill"), FallbackWidth = (Snap.On ? snapWidth : 1000) - 24, FallbackHeight = 520 };
+            timeline = new Timeline { Margin = new Thickness(24, 0, 4, 0), Make = MakeRow, Res = Res, Accent = Res("Muted"), FallbackWidth = (Snap.On ? snapWidth : 1000) - Rail.W - 28, FallbackHeight = 520 };
             timeline.SizeChanged += (s, e) => { if (Math.Abs(e.NewSize.Width - lastWidth) > 24) { lastWidth = e.NewSize.Width; FillGrid(true); } };
             host.Children.Add(timeline);
-            map = new MapView(Res, Res("AccentFill"), (label, tip, act) => { var b = new Button { Content = label, Style = (Style)FindResource("Ghost"), ToolTip = tip, Padding = new Thickness(10, 6, 10, 6) }; b.Click += (s, e) => act(); return b; })
-                { Margin = new Thickness(20, 4, 20, 16), Visibility = Visibility.Collapsed, FallbackWidth = (Snap.On ? snapWidth : 1000) - 40, FallbackHeight = 500 };
+            map = new MapView(Res, Res("Text"), (label, tip, act) => { var b = new Button { Content = label, Style = (Style)FindResource("Ghost"), ToolTip = tip, Padding = new Thickness(10, 6, 10, 6) }; b.Click += (s, e) => act(); return b; })
+                { Margin = new Thickness(24, 4, 20, 12), Visibility = Visibility.Collapsed, FallbackWidth = (Snap.On ? snapWidth : 1000) - Rail.W - 44, FallbackHeight = 500 };
             map.Pick = c => { mapPick = c; FillGrid(false); };
             host.Children.Add(map);
             dp.Children.Add(host);
@@ -120,7 +119,7 @@ namespace HallowPhotos
                 b.Click += (s, e) => { close(); if (act != null) act(); };
                 sp.Children.Add(b);
             }
-            return new Border { Background = Res("Panel"), BorderBrush = Res("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Child = sp };
+            return new Border { Background = Res("Panel"), BorderBrush = Res("Line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(4), Child = sp };
         }
         void Menu(FrameworkElement anchor, List<Tuple<string, Action>> items)
         {
@@ -137,7 +136,7 @@ namespace HallowPhotos
         {
             CloseAsk();
             var old = Content as UIElement; if (old == null) return;
-            var card = new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 20, 22, 18), MaxWidth = 420, Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var card = new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 20, 22, 18), MaxWidth = 420, Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (!string.IsNullOrEmpty(text)) sp.Children.Add(new TextBlock { Text = text, Foreground = Res("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
@@ -182,8 +181,10 @@ namespace HallowPhotos
             var idx = E.Lib.Index;
             var all = idx.Snapshot(); all.Sort((a, b) => { var c = b.Taken.CompareTo(a.Taken); return c != 0 ? c : string.CompareOrdinal(a.P, b.P); });
             var q = search == null ? "" : search.Text.Trim();
-            var narrow = (ActualWidth > 0 ? ActualWidth : snapWidth) < 760;
-            searchBox.Width = narrow ? 150 : 230; searchHint.Text = narrow ? "Search" : "Search: July 2024, 2023-12-24...";
+            // 1.5: next to the bar the four views and the search still fit on one line
+            var ww = ActualWidth > 0 ? ActualWidth : snapWidth; var narrow = ww < 824;
+            searchBox.Width = ww < 620 ? 124 : narrow ? 150 : 230;  
+            searchHint.Text = narrow ? "Search" : "Search: July 2024, 2023-12-24...";
             emptyCard.Visibility = all.Count == 0 && q.Length == 0 && (view == "photos" || view == "favourites") ? Visibility.Visible : Visibility.Collapsed;
             var width = timeline.ContentWidth - 14;
             int cols = Layout.Cols(width); double tile = Layout.TileFor(width, cols);
@@ -286,7 +287,7 @@ namespace HallowPhotos
             var back = Ghost("All albums"); back.Click += (s, e) => { albumOpen = null; selected.Clear(); FillGrid(false); }; DockPanel.SetDock(back, Dock.Left); back.Margin = new Thickness(-8, 0, 8, 0); subBar.Children.Add(back);
             if (own != null)
             {
-                var narrow = (ActualWidth > 0 ? ActualWidth : snapWidth) < 760;
+                var narrow = (ActualWidth > 0 ? ActualWidth : snapWidth) < 824;
                 var del = SubAction(narrow ? "Delete album" : "Delete album", () => DeleteAlbum(own), false, "Delete the album - the photos stay in your library"); if (narrow) { del.Tag = "icon"; del.Padding = new Thickness(9, 7, 9, 7); }
                 var ren = SubAction("Rename", () => AskText("Rename album", null, own.Name, "Rename", n => { E.Albums.Rename(own, n); FillGrid(true); })); if (narrow) { ren.Tag = "icon"; ren.Padding = new Thickness(9, 7, 9, 7); ren.ToolTip = "Rename"; }
             }
@@ -381,6 +382,7 @@ namespace HallowPhotos
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
             var go = new Button { Content = "Keep this one", Style = (Style)FindResource("Btn"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), ToolTip = "The others go to Trash (30 days)" };
             var not = Ghost("Not duplicates"); not.VerticalAlignment = VerticalAlignment.Center; not.ToolTip = "Keep all of them and don't show these together again";
+            if ((ActualWidth > 0 ? ActualWidth : snapWidth) < 824) { not.Tag = "icon"; not.Padding = new Thickness(9, 7, 9, 7); not.ToolTip = "Not duplicates - keep all of them and don't show these together again"; }   // 1.5: room for the title, like the selection's buttons
             DockPanel.SetDock(go, Dock.Right); DockPanel.SetDock(not, Dock.Right); head.Children.Add(go); head.Children.Add(not);
             var span = g.Items.Max(i => i.Taken) - g.Items.Min(i => i.Taken);
             var hs = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -392,11 +394,11 @@ namespace HallowPhotos
             {
                 var one = it; var isKeep = it == keep;
                 var cell = new StackPanel { Width = t, Margin = new Thickness(0, 0, 10, 8), Cursor = Cursors.Hand };
-                var pic = new Grid { Width = t, Height = t, Background = Res("PanelHi") }; pic.Clip = new RectangleGeometry(new Rect(0, 0, t, t), 8, 8);
+                var pic = new Grid { Width = t, Height = t, Background = Res("PanelHi") }; pic.Clip = new RectangleGeometry(new Rect(0, 0, t, t), 12, 12);
                 pic.Children.Add(Icons.Make("image", 22, Res("Panel")));
                 pic.Children.Add(new Image { Stretch = Stretch.UniformToFill, Source = Thumbs.Cached(it.Id) ?? Thumbs.Load(it.Id) });
-                pic.Children.Add(new Border { BorderBrush = isKeep ? Res("AccentFill") : Brushes.Transparent, BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(8) });
-                if (isKeep) pic.Children.Add(new Border { Background = Res("AccentFill"), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8), Child = new TextBlock { Text = "Keep", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Res("AccentOn") } });
+                pic.Children.Add(new Border { BorderBrush = isKeep ? Res("AccentFill") : Brushes.Transparent, BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(12) });
+                if (isKeep) pic.Children.Add(new Border { Background = Res("AccentFill"), CornerRadius = new CornerRadius(16), Padding = new Thickness(8, 2, 8, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8), Child = new TextBlock { Text = "Keep", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = Res("AccentOn") } });
                 cell.Children.Add(pic);
                 var where = Path.GetDirectoryName(it.P); where = string.IsNullOrEmpty(where) ? "the library's top folder" : where;
                 cell.Children.Add(new TextBlock { Text = it.Name, FontSize = 12, FontWeight = isKeep ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(2, 6, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
@@ -409,7 +411,7 @@ namespace HallowPhotos
             go.Content = "Keep this one, move " + (g.Items.Count - 1) + " to Trash";
             go.Click += (s, e) => KeepOne(g, keepOf[g]);
             not.Click += (s, e) => { var set = Dupes.LoadNotDupes(); set.Add(g.Key); Dupes.SaveNotDupes(set); if (dupes != null) dupes.Remove(g); FillGrid(true); };
-            return new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 16, 10), Margin = new Thickness(0, 0, 14, 12), Child = sp };
+            return Pad(new Border { Background = Res("Panel"), CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 14, 16, 10), Child = sp }, new Thickness(0, 0, 14, 12));
         }
         void KeepOne(DupeGroup g, Item keep)
         {
@@ -455,7 +457,7 @@ namespace HallowPhotos
             selBar.Children.Clear();
             var on = selected.Count > 0; selBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed; viewPills.Visibility = on ? Visibility.Hidden : Visibility.Visible;
             if (!on) return;
-            var narrow = (ActualWidth > 0 ? ActualWidth : snapWidth) < 900;
+            var narrow = (ActualWidth > 0 ? ActualWidth : snapWidth) < 964;
             Func<string, string, Action, Button> act = (label, tip, a) =>
             {
                 var b = Ghost(label); b.ToolTip = tip; b.Margin = new Thickness(0, 0, 2, 0); b.VerticalAlignment = VerticalAlignment.Center;
@@ -510,7 +512,7 @@ namespace HallowPhotos
             statusText.Text = text;
             if (toast == null)
             {
-                toast = new Border { Background = Res("PanelHi"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 4, 4, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 16), MaxWidth = 460 };
+                toast = new Border { Background = Res("PanelHi"), CornerRadius = new CornerRadius(12), Padding = new Thickness(12, 4, 4, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(16, 0, 16, 16), MaxWidth = 460 };
                 var host = timeline.Parent as Grid; if (host != null) host.Children.Add(toast);
             }
             var dp = new DockPanel();
@@ -600,11 +602,11 @@ namespace HallowPhotos
             {
                 var mem = m;
                 var g = new Grid { Width = cw, Height = 168, Margin = new Thickness(0, 0, 10, 0), Cursor = Cursors.Hand, Background = Res("Panel") };
-                g.Clip = new RectangleGeometry(new Rect(0, 0, cw, 168), 10, 10);
+                g.Clip = new RectangleGeometry(new Rect(0, 0, cw, 168), 16, 16);
                 g.Children.Add(Icons.Make("images", 26, Res("PanelHi")));
                 var cover = m.Items.FirstOrDefault(i => i.Type != "video") ?? m.Items[0];
                 var img = new Image { Stretch = Stretch.UniformToFill }; g.Children.Add(img); SetThumb(img, cover);
-                var shade = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xB0, 0x0A, 0x08, 0x10), 90);
+                var shade = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xB0, 0x0A, 0x0B, 0x0E), 90);
                 g.Children.Add(new Border { Background = shade, Height = 80, VerticalAlignment = VerticalAlignment.Bottom });
                 var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(12, 0, 12, 10) };
                 txt.Children.Add(new TextBlock { Text = Moments.Ago(m.YearsAgo), Foreground = Brushes.White, FontSize = 15, FontWeight = FontWeights.SemiBold });
@@ -637,23 +639,23 @@ namespace HallowPhotos
             TrashEntry te; trashOf.TryGetValue(it, out te);
             var sel = selected.Contains(it);
             var g = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, 6, 0), Cursor = Cursors.Hand, Background = Res("Panel") };
-            g.Clip = new RectangleGeometry(new Rect(0, 0, size, size), 6, 6);
+            g.Clip = new RectangleGeometry(new Rect(0, 0, size, size), 10, 10);
             g.Children.Add(Icons.Make(it.Type == "video" ? "film" : "image", 22, Res("PanelHi")));
             var img = new Image { Stretch = Stretch.UniformToFill };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             if (sel) img.Margin = new Thickness(size * 0.06);
             g.Children.Add(img);
             SetThumb(img, it, te != null ? E.Lib.Trash.HeldPath(te) : null);
-            var dark = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x0C, 0x16));
+            var dark = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x12, 0x16));
             if (it.Type == "video" || it.Motion)
             {
-                var badge = new Border { Background = dark, CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 3, 6, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6) };
+                var badge = new Border { Background = dark, CornerRadius = new CornerRadius(16), Padding = new Thickness(6, 3, 6, 3), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6) };
                 badge.Child = Icons.Make(it.Type == "video" ? "play" : "circle-play", 10, Brushes.White); g.Children.Add(badge);
             }
             if (te != null)
             {
                 var d = te.DaysLeft(Snap.On ? SnapNow : DateTime.Now);
-                g.Children.Add(new Border { Background = dark, CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 2, 7, 3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6),
+                g.Children.Add(new Border { Background = dark, CornerRadius = new CornerRadius(16), Padding = new Thickness(7, 2, 7, 3), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6),
                     Child = new TextBlock { Text = d <= 0 ? "today" : d == 1 ? "1 day" : d + " days", Foreground = Brushes.White, FontSize = 10.5 } });
             }
             else if (it.Fav)
@@ -663,17 +665,17 @@ namespace HallowPhotos
                 g.Children.Add(h);
             }
             var hover = new Border { Background = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)), Opacity = 0, IsHitTestVisible = false }; g.Children.Add(hover);
-            if (sel) g.Children.Add(new Border { BorderBrush = Res("AccentFill"), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(6), IsHitTestVisible = false });
+            if (sel) g.Children.Add(new Border { BorderBrush = Res("AccentFill"), BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(10), IsHitTestVisible = false });
             // the round check (top left): always there while selecting, else on hover
             var check = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(7),
-                Background = sel ? Res("AccentFill") : new SolidColorBrush(Color.FromArgb(0x55, 0x10, 0x0C, 0x16)), BorderBrush = sel ? Res("AccentFill") : Brushes.White, BorderThickness = new Thickness(1.5), Cursor = Cursors.Arrow, ToolTip = sel ? "Unselect" : "Select" };
+                Background = sel ? Res("AccentFill") : new SolidColorBrush(Color.FromArgb(0x55, 0x10, 0x12, 0x16)), BorderBrush = sel ? Res("AccentFill") : Brushes.White, BorderThickness = new Thickness(1.5), Cursor = Cursors.Arrow, ToolTip = sel ? "Unselect" : "Select" };
             if (sel) check.Child = Icons.Make("check", 10, Res("AccentOn"));
             check.Opacity = Selecting || te != null ? 1 : 0; g.Children.Add(check);
             check.MouseLeftButtonUp += (s, e) => { ToggleSelect(it); e.Handled = true; };
             Border heart = null;
             if (te == null)
             {
-                heart = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), Background = Brushes.Transparent, Cursor = Cursors.Arrow, Opacity = 0, ToolTip = it.Fav ? "Unfavourite (F)" : "Favourite (F)" };
+                heart = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4), Background = Brushes.Transparent, Cursor = Cursors.Arrow, Opacity = 0, ToolTip = it.Fav ? "Unfavourite (F)" : "Favourite (F)" };
                 var hi = Icons.Make(it.Fav ? "heart" : "heart-line", 15, Brushes.White);
                 hi.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 4, ShadowDepth = 0, Opacity = 0.7, Color = Colors.Black };
                 heart.Child = hi; g.Children.Add(heart);
@@ -694,12 +696,12 @@ namespace HallowPhotos
         public FrameworkElement AlbumTile(AlbumCard a, double size)
         {
             var sp = new StackPanel { Width = size, Margin = new Thickness(0, 0, 6, 10), Cursor = Cursors.Hand };
-            var g = new Grid { Width = size, Height = size * 0.75, Background = Res("Panel") }; g.Clip = new RectangleGeometry(new Rect(0, 0, size, size * 0.75), 8, 8);
+            var g = new Grid { Width = size, Height = size * 0.75, Background = Res("Panel") }; g.Clip = new RectangleGeometry(new Rect(0, 0, size, size * 0.75), 14, 14);
             g.Children.Add(Icons.Make("images", 26, Res("PanelHi")));
             if (a.Cover != null) { var img = new Image { Stretch = Stretch.UniformToFill }; g.Children.Add(img); SetThumb(img, a.Cover); }
             if (a.Own == null)
             {
-                var f = new Border { Background = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x0C, 0x16)), CornerRadius = new CornerRadius(10), Padding = new Thickness(6, 4, 6, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6), ToolTip = "A folder in your library" };
+                var f = new Border { Background = new SolidColorBrush(Color.FromArgb(0x99, 0x10, 0x12, 0x16)), CornerRadius = new CornerRadius(16), Padding = new Thickness(6, 4, 6, 4), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6), ToolTip = "A folder in your library" };
                 f.Child = Icons.Make("folder", 10, Brushes.White); g.Children.Add(f);
             }
             sp.Children.Add(g);
@@ -725,7 +727,8 @@ namespace HallowPhotos
 
         // ---- --snap: the window drawn into PNGs (made-up library), at a size
         public double snapWidth = 1000;
-        public void PrepareSnap(double width) { snapWidth = width; lastWidth = 0; timeline.FallbackWidth = width - 24; map.FallbackWidth = width - 40; FillGrid(false); }
+        public void SnapUpdate(string text) { updateBtn.Content = text; updateBtn.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible; }   // 1.5
+        public void PrepareSnap(double width) { snapWidth = width; lastWidth = 0; timeline.FallbackWidth = width - Rail.W - 28; map.FallbackWidth = width - Rail.W - 44; FillGrid(false); }
         public void SnapSearch(string q) { search.Text = q; FillGrid(false); }
         public void SnapView(string v, string album) { search.Text = ""; SetView(v); if (album != null) { var own = E.Albums.All.FirstOrDefault(a => a.Name == album); albumOpen = own != null ? "a:" + own.Id : "f:" + album; } FillGrid(false); }
         public void SnapScroll(double frac) { timeline.Offset = frac * timeline.Total; }

@@ -25,6 +25,10 @@ PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
 
+WHAT'S NEW IN 1.5
+- A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for the name).
+  The library's size is now in the line at the bottom.
+
 WHAT'S NEW IN 1.4
 - Albums and Trash from your phone: with Hallow Remote 1.47, Hallow Photos for Android 1.8 can make albums, add photos to
   them and take them out, rename and delete an album (its photos stay), see what's in Trash here, restore from it, and

@@ -59,6 +59,13 @@ namespace HallowPhotos
                         win.ShowPage("nas"); Snap.Save(win, Path.Combine(dir, "nas" + tag + ".png"), w, h);
                         win.SnapNas = new NasResult { State = "offline", When = MainWindow.SnapNow.AddMinutes(-3) }; win.ShowPage("nas"); win.Refresh(); Snap.Save(win, Path.Combine(dir, "nas-offline" + tag + ".png"), w, h);
                         win.ShowPage("settings"); Snap.Save(win, Path.Combine(dir, "settings" + tag + ".png"), w, h);
+                        if (w == MainWindow.MinW)   // 1.5: the smallest window without its borders, and with an update out
+                        {
+                            win.PrepareSnap(w - 16); win.ShowPage("library"); win.SnapView("photos", null); Snap.Save(win, Path.Combine(dir, "look15-smallest.png"), w - 16, MainWindow.MinH - 39);
+                            win.SnapSelect(3); Snap.Save(win, Path.Combine(dir, "look15-smallest-select.png"), w - 16, MainWindow.MinH - 39); win.SnapSelect(0);
+                            win.SnapUpdate("Update to v9.9"); Snap.Save(win, Path.Combine(dir, "look15-smallest-update.png"), w - 16, MainWindow.MinH - 39); win.SnapUpdate(null);
+                            win.PrepareSnap(w); win.ShowPage("settings");
+                        }
                         var all = e.Lib.Index.Snapshot().OrderByDescending(i => i.Taken).ToList();
                         var at = all.FindIndex(i => i.Lat.HasValue);
                         var v = new Viewer(e, all, Math.Max(0, at)); Snap.Save(v, Path.Combine(dir, "viewer" + tag + ".png"), w < 900 ? 560 : 1000, w < 900 ? 520 : 700);

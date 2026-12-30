@@ -21,14 +21,14 @@ using System.Windows.Media.Imaging;
 [assembly: AssemblyProduct("Hallow Photos")]
 [assembly: AssemblyCompany("Hallow")]
 [assembly: AssemblyDescription("Private photo and video backup from your phone to your PC")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace HallowPhotos
 {
     public static class Program
     {
-        public const string Version = "1.4";
+        public const string Version = "1.5";
         [STAThread]
         public static int Main(string[] args)
         {
@@ -88,9 +88,9 @@ namespace HallowPhotos
         public static string AccentText { get { return Look.IsLight ? Look.LightTextAccent(AccentHex) : AccentHex; } }
         // light mode: each dark colour of Theme.xaml (and the few in code) and its light one
         public static readonly Dictionary<string, string> LightMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
-            { "#16121C", Look.LBg }, { "#211B2A", Look.LPanel }, { "#2E2639", Look.LPanel2 }, { "#3A3248", Look.LBorder }, { "#ECE8F4", Look.LText }, { "#8F88A0", Look.LMuted },
-            { "#C8414B", Look.LRed }, { "#E05A64", "#A82A35" }, { "#2A2333", Look.LPanel2 }, { "#55496A", "#B9AED0" }, { "#FEFEFE", "#1E1A26" }, { "#58566A", "#7F7890" },
-            { "#CDCAD6", "#FFFFFF" }, { "#6ED28C", Look.LGreen }, { "#241E2E", Look.LPanel }, { "#1A1522", Look.LPanel }, { "#A98BE0", Look.LLilac }, { "#F0BE5A", Look.LAmber }, { "#CFC8DC", "#423B50" } };
+            { "#22262D", "#E0E3E8" }, { "#0F1114", Look.LBg }, { "#16191D", Look.LPanel }, { "#1F2329", Look.LPanel2 }, { "#292E35", Look.LBorder }, { "#ECEEF1", Look.LText }, { "#8F959F", Look.LMuted },
+            { "#C8414B", Look.LRed }, { "#E05A64", "#A82A35" }, { "#1E2227", Look.LPanel2 }, { "#454C56", "#B7BDC8" }, { "#FEFEFE", "#16181C" }, { "#555B66", "#7E838A" },
+            { "#D3D6DB", "#FFFFFF" }, { "#6ED28C", Look.LGreen }, { "#1A1D22", Look.LPanel }, { "#131518", Look.LPanel }, { "#A98BE0", Look.LLilac }, { "#F0BE5A", Look.LAmber }, { "#C8CCD3", "#3A3F48" } };
         public static void LoadTheme(Application app, PhotosSettings set, bool? light)
         {
             string xaml;

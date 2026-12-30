@@ -74,21 +74,21 @@ namespace HallowPhotos
         }
         public static bool IsLight(FrameworkElement at)
         {
-            var b = Res(at, "Bg", "#16141C") as SolidColorBrush; if (b == null) return false;
+            var b = Res(at, "Bg", "#101215") as SolidColorBrush; if (b == null) return false;
             var c = b.Color; return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B > 140;
         }
         public static readonly Color Red = Color.FromRgb(0xD6, 0x45, 0x3D), RedHi = Color.FromRgb(0xE2, 0x5F, 0x57);
 
         FrameworkElement Build(FrameworkElement at)
         {
-            var card = new Border { Background = Res(at, "Panel", "#211E2A"), CornerRadius = new CornerRadius(10), Padding = new Thickness(22, 20, 22, 18),
+            var card = new Border { Background = Res(at, "Panel", "#171A1E"), CornerRadius = new CornerRadius(18), Padding = new Thickness(22, 20, 22, 18),
                 MaxWidth = 440, Margin = new Thickness(16), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var sp = new StackPanel();
-            var head = new TextBlock { Text = Title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Res(at, "Text", "#ECE8F4") };
+            var head = new TextBlock { Text = Title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Res(at, "Text", "#ECEEF1") };
             sp.Children.Add(head);
             if (Text.Length > 0)
             {
-                var body = new TextBlock { Text = Text, Foreground = Res(at, "Muted", "#A8A3B8"), FontSize = 13, TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
+                var body = new TextBlock { Text = Text, Foreground = Res(at, "Muted", "#A8ACB3"), FontSize = 13, TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
                 sp.Children.Add(new ScrollViewer { Content = body, MaxHeight = 340, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                     Focusable = false, Margin = new Thickness(0, 8, 0, 0) });
             }
@@ -100,7 +100,7 @@ namespace HallowPhotos
                 bool action = i == 0 && Labels.Length > 1, only = Labels.Length == 1;
                 var b = new Button { Content = Labels[i], MinWidth = 84, Margin = new Thickness(8, 6, 0, 0), Padding = new Thickness(16, 7, 16, 7) };
                 var st = StyleOf(at, action || only ? "Accent" : "Ghost") ?? StyleOf(at, "Btn"); if (st != null) b.Style = st;
-                if (!(action || only) && StyleOf(at, "Ghost") != null) b.Foreground = Res(at, "Text", "#ECE8F4");
+                if (!(action || only) && StyleOf(at, "Ghost") != null) b.Foreground = Res(at, "Text", "#ECEEF1");
                 if (action && Danger)
                 {
                     var red = new Style(typeof(Button), st);
@@ -219,14 +219,14 @@ namespace HallowPhotos
             try { owned = owner != null && owner.IsVisible && owner.WindowState != WindowState.Minimized && new WindowInteropHelper(owner).Handle != IntPtr.Zero; } catch { }
             FrameworkElement at = owned ? (FrameworkElement)owner : null;
             var card = (Border)Build(at);
-            card.Margin = new Thickness(0); card.BorderBrush = Res(at, "Line", "#2E2A38"); card.BorderThickness = new Thickness(1);
+            card.Margin = new Thickness(0); card.BorderBrush = Res(at, "Line", "#2A2F36"); card.BorderThickness = new Thickness(1);
             card.MinWidth = 320;
             var w = new Window
             {
                 Title = Title, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ResizeMode = ResizeMode.NoResize,
                 SizeToContent = SizeToContent.WidthAndHeight, ShowInTaskbar = !owned, Topmost = !owned, ShowActivated = true,
                 WindowStartupLocation = owned ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
-                FontFamily = new FontFamily("Segoe UI"), FontSize = 13, Foreground = Res(at, "Text", "#ECE8F4"), Content = card,
+                FontFamily = new FontFamily("Segoe UI"), FontSize = 13, Foreground = Res(at, "Text", "#ECEEF1"), Content = card,
                 MaxWidth = Math.Max(360, SystemParameters.WorkArea.Width - 40), MaxHeight = Math.Max(240, SystemParameters.WorkArea.Height - 40)
             };
             if (owned) w.Owner = owner;

@@ -137,7 +137,7 @@ namespace HallowPhotos
         readonly Canvas scrub = new Canvas { Background = Brushes.Transparent, Width = Layout.ScrubW, ClipToBounds = true, Cursor = Cursors.Hand };
         readonly Grid over = new Grid { IsHitTestVisible = false };
         readonly Border marker = new Border { Width = 4, CornerRadius = new CornerRadius(2) };
-        readonly Border bubble = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 4, 10, 5), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+        readonly Border bubble = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(10, 4, 10, 5), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         readonly TextBlock bubbleText = new TextBlock { FontSize = 12, FontWeight = FontWeights.SemiBold };
         List<GridRow> rows = new List<GridRow>(); double total, offset;
         readonly Dictionary<GridRow, FrameworkElement> live = new Dictionary<GridRow, FrameworkElement>();
