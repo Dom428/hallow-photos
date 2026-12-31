@@ -25,6 +25,9 @@ PRIVACY
 Everything stays on this PC (and your NAS). No cloud, no accounts, nothing sent anywhere. Other Hallow apps only see
 counts, never file names, folders or places.
 
+WHAT'S NEW IN 1.5.1
+- In the search box the cursor no longer sits on top of the grey hint.
+
 WHAT'S NEW IN 1.5
 - A new look: neutral black or clean white, rounder corners, the pages as icons in a slim bar on the left (hover for the name).
   The library's size is now in the line at the bottom.

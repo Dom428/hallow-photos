@@ -39,10 +39,10 @@ namespace HallowPhotos
             moreBtn = new Button { Content = "More", Style = (Style)FindResource("Ghost"), Tag = "icon", ToolTip = "Duplicates, Trash, group by day or month", Padding = new Thickness(9, 7, 9, 7), Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             moreBtn.Click += (s, e) => ShowMore();
             DockPanel.SetDock(moreBtn, Dock.Right); bar.Children.Add(moreBtn);
-            searchBox = new Grid { Width = 230, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(searchBox, Dock.Right);
+            searchBox = new Grid { Width = 240, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(searchBox, Dock.Right);
             search = new TextBox { Style = (Style)FindResource("Search") };
-            searchHint = new TextBlock { Text = "Search: July 2024, 2023-12-24...", Foreground = Res("Muted"), FontSize = 12.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(30, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
-            var glass = Icons.Make("magnifying-glass", 12, Res("Muted")); glass.HorizontalAlignment = HorizontalAlignment.Left; glass.Margin = new Thickness(10, 0, 0, 0); glass.IsHitTestVisible = false;
+            searchHint = new TextBlock { Text = "Search: July 2024, 2023-12-24...", Foreground = Res("Muted"), FontSize = 12.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(37, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var glass = Icons.Make("magnifying-glass", 12, Res("Muted")); glass.HorizontalAlignment = HorizontalAlignment.Left; glass.Margin = new Thickness(12, 0, 0, 0); glass.IsHitTestVisible = false;
             searchBox.Children.Add(search); searchBox.Children.Add(searchHint); searchBox.Children.Add(glass);
             var searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; searchTimer.Tick += (s, e) => { searchTimer.Stop(); FillGrid(false); };
             search.TextChanged += (s, e) => { searchHint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; searchTimer.Stop(); searchTimer.Start(); };
